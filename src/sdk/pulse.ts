@@ -1,0 +1,567 @@
+import { ResponseCache } from './cache.ts';
+import { DeadZoneMemory, type DeadZoneSnapshot } from './deadzones.ts';
+import { AMBER, Forecaster } from './forecaster.ts';
+import { Outbox, type OutboxItem, type SendResult } from './outbox.ts';
+import { createStore, kv } from './store.ts';
+import type { Forecast, GeoFix, LedgerEntry, Level, Mode, Priority } from './types.ts';
+
+export interface WebPulseOptions {
+  /** 'predictive' (default) acts before drops; 'reactive' only reacts after failures. */
+  mode?: Mode;
+  /** Heartbeat endpoint. Must answer quickly with a tiny body. */
+  pingUrl?: string;
+  /** Extra headers for every request (e.g. auth or session). */
+  headers?: Record<string, string>;
+  /** Storage namespace, so several apps/sessions on one origin stay separate. */
+  namespace?: string;
+  /** 'browser' uses navigator.geolocation; 'manual' expects setPosition(); 'off' disables Dead-Zone Memory input. */
+  location?: 'browser' | 'manual' | 'off';
+  probeTimeoutMs?: number;
+}
+
+export interface HistoryPoint {
+  t: number;
+  rtt: number | null;
+  risk: number;
+  level: Level;
+}
+
+export interface Transition {
+  t: number;
+  from: Level;
+  to: Level;
+  risk: number;
+  etaSec: number | null;
+}
+
+export interface PulseState {
+  mode: Mode;
+  level: Level;
+  forecast: Forecast | null;
+  outbox: { size: number; critical: number; background: number };
+  cacheEntries: number;
+  deadZones: number;
+  ledger: LedgerEntry[];
+  history: HistoryPoint[];
+  bytesSaved: number;
+}
+
+export interface ReadResult<T> {
+  data: T;
+  source: 'network' | 'cache';
+  /** age of the cached copy in ms (0 for network) */
+  age: number;
+}
+
+export interface WriteHandle {
+  id: string;
+  /** resolves when the server has acknowledged the write */
+  synced: Promise<void>;
+}
+
+export class OfflineError extends Error {
+  constructor(message = 'No network and nothing cached') {
+    super(message);
+    this.name = 'OfflineError';
+  }
+}
+
+const TIMEOUTS: Record<Level, number> = { green: 8000, amber: 4000, red: 2500, offline: 0 };
+const PROBE_INTERVAL: Record<Level, number> = { green: 2000, amber: 1000, red: 1000, offline: 1000 };
+const COMPRESS_MIN_BYTES = 1024;
+
+const uid = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * WebPulse: forecasts short-term connectivity drops from live RTT probes and
+ * remembered dead zones, then acts before the drop: flushes critical writes,
+ * prefetches what the user will need, shrinks payloads and switches reads to
+ * cache-first.
+ */
+export class WebPulse {
+  readonly mode: Mode;
+  readonly memory: DeadZoneMemory;
+  private forecaster: Forecaster;
+  private outbox: Outbox;
+  private cache: ResponseCache;
+  private opts: Required<Omit<WebPulseOptions, 'headers'>> & { headers: Record<string, string> };
+  private listeners = new Set<() => void>();
+  private state: PulseState;
+  private ledger: LedgerEntry[] = [];
+  private history: HistoryPoint[] = [];
+  private prefetchers: Array<() => string[]> = [];
+  private waiters = new Map<string, { resolve: () => void }>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running = false;
+  private geoWatch: number | null = null;
+  private bytesSaved = 0;
+  private memoryKey: string;
+  readonly transitions: Transition[] = [];
+
+  constructor(options: WebPulseOptions = {}) {
+    this.opts = {
+      mode: options.mode ?? 'predictive',
+      pingUrl: options.pingUrl ?? '/pulse/ping',
+      headers: options.headers ?? {},
+      namespace: options.namespace ?? 'default',
+      location: options.location ?? 'off',
+      probeTimeoutMs: options.probeTimeoutMs ?? 2500,
+    };
+    this.mode = this.opts.mode;
+    this.memoryKey = `webpulse:${this.opts.namespace}:deadzones`;
+    this.memory = new DeadZoneMemory(kv.get<DeadZoneSnapshot>(this.memoryKey));
+    this.forecaster = new Forecaster({ predictive: this.mode === 'predictive', memory: this.memory });
+    this.cache = new ResponseCache(`webpulse:${this.opts.namespace}`);
+    this.outbox = new Outbox(createStore<OutboxItem>(`webpulse:${this.opts.namespace}`, 'outbox'), (it) => this.transmit(it), {
+      onSynced: (it, ms) => {
+        this.log('sync', `Synced "${it.label}" (${ms} ms)`);
+        this.waiters.get(it.id)?.resolve();
+        this.waiters.delete(it.id);
+      },
+      onFailed: (it) => {
+        this.log('sync', `Server rejected "${it.label}"`);
+        this.waiters.get(it.id)?.resolve();
+        this.waiters.delete(it.id);
+      },
+      onChange: () => this.emit(),
+    });
+    this.state = this.snapshot();
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  async start(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    await Promise.all([this.outbox.load(), this.cache.warm()]);
+    if (this.opts.location === 'browser') this.watchBrowserLocation();
+    this.log('level', this.mode === 'predictive' ? 'WebPulse started (predictive)' : 'WebPulse started (reactive)');
+    this.loop();
+  }
+
+  stop(): void {
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (this.geoWatch !== null && typeof navigator !== 'undefined') navigator.geolocation?.clearWatch(this.geoWatch);
+    this.geoWatch = null;
+  }
+
+  // ---------------------------------------------------------------- state
+
+  get level(): Level {
+    return this.forecaster.currentLevel;
+  }
+
+  getState = (): PulseState => this.state;
+
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+
+  /** Register a function that lists URLs the user is likely to need next. Called when a drop is predicted. */
+  onPrefetch(fn: () => string[]): () => void {
+    this.prefetchers.push(fn);
+    return () => {
+      this.prefetchers = this.prefetchers.filter((f) => f !== fn);
+    };
+  }
+
+  setPosition(fix: GeoFix): void {
+    this.forecaster.pushFix(fix);
+  }
+
+  async reset(): Promise<void> {
+    this.memory.clear();
+    kv.remove(this.memoryKey);
+    await Promise.all([this.outbox.clear(), this.cache.clear()]);
+    this.ledger = [];
+    this.history = [];
+    this.bytesSaved = 0;
+    this.transitions.length = 0;
+    this.forecaster.tracker.reset();
+    this.emit();
+  }
+
+  // ---------------------------------------------------------------- reads
+
+  /** Level-aware JSON GET. Falls back to (or starts from) the cache depending on the forecast. */
+  async get<T>(url: string): Promise<ReadResult<T>> {
+    const level = this.level;
+    const cached = await this.cache.get<T>(url);
+    if (level === 'offline') {
+      if (cached) return { data: cached.data, source: 'cache', age: Date.now() - cached.at };
+      throw new OfflineError();
+    }
+    if (this.mode === 'predictive' && level === 'red' && cached) {
+      void this.refresh(url, TIMEOUTS.red);
+      return { data: cached.data, source: 'cache', age: Date.now() - cached.at };
+    }
+    const timeout = this.mode === 'predictive' ? TIMEOUTS[level] : TIMEOUTS.green;
+    try {
+      const data = await this.fetchJson<T>(url, timeout);
+      return { data, source: 'network', age: 0 };
+    } catch (err) {
+      if (cached) {
+        this.log('cache', `Served ${shortUrl(url)} from cache`);
+        return { data: cached.data, source: 'cache', age: Date.now() - cached.at };
+      }
+      throw err;
+    }
+  }
+
+  /** Warm the cache for these URLs now. Returns how many were fetched. */
+  async prefetch(urls: string[], timeout = 4000): Promise<number> {
+    let n = 0;
+    const queue = [...new Set(urls)];
+    const worker = async () => {
+      while (queue.length) {
+        const url = queue.shift() as string;
+        try {
+          await this.fetchJson(url, timeout);
+          n++;
+        } catch {
+          // best effort
+        }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    return n;
+  }
+
+  // ---------------------------------------------------------------- writes
+
+  /**
+   * Durable write. The UI can treat it as done immediately: it is persisted,
+   * sent in priority order and retried safely with an idempotency key.
+   */
+  async send(
+    method: string,
+    url: string,
+    body: unknown,
+    opts: { priority?: Priority; label?: string; key?: string } = {},
+  ): Promise<WriteHandle> {
+    const id = uid();
+    let payload: string | Blob | null;
+    let contentType: string | null;
+    if (body === null || body === undefined) {
+      payload = null;
+      contentType = null;
+    } else if (typeof Blob !== 'undefined' && body instanceof Blob) {
+      payload = body;
+      contentType = body.type || 'application/octet-stream';
+    } else {
+      payload = JSON.stringify(body);
+      contentType = 'application/json';
+    }
+    const item: OutboxItem = {
+      id,
+      key: opts.key ?? id,
+      method,
+      url,
+      body: payload,
+      contentType,
+      priority: opts.priority ?? 'normal',
+      label: opts.label ?? `${method} ${shortUrl(url)}`,
+      createdAt: Date.now(),
+      attempts: 0,
+      nextAt: 0,
+      bytes: payload === null ? 0 : typeof payload === 'string' ? payload.length : payload.size,
+    };
+    const synced = new Promise<void>((resolve) => this.waiters.set(id, { resolve }));
+    await this.outbox.enqueue(item);
+    const level = this.level;
+    if (item.priority === 'background' && this.mode === 'predictive' && level !== 'green') {
+      this.log('queue', `Deferred "${item.label}" until the network is healthy`);
+    } else if (level === 'offline') {
+      this.log('queue', `Queued "${item.label}" (offline)`);
+    }
+    void this.kick();
+    return { id, synced };
+  }
+
+  /** Shrink an image when the network is at risk. Returns the original otherwise. */
+  async prepareImage(blob: Blob): Promise<Blob> {
+    const f = this.state.forecast;
+    const atRisk = this.mode === 'predictive' && (this.level !== 'green' || (f !== null && f.risk >= AMBER * 0.7));
+    if (!atRisk) return blob;
+    try {
+      const small = await downscale(blob, 640, 0.55);
+      if (small.size < blob.size) {
+        this.bytesSaved += blob.size - small.size;
+        this.log('media', `Photo ${kb(blob.size)} → ${kb(small.size)} (network at risk)`);
+        return small;
+      }
+    } catch {
+      // no canvas support: keep original
+    }
+    return blob;
+  }
+
+  /** Run a computation on the server when the link is healthy, on the device when it is not. */
+  async compute<T>(label: string, impl: { local: () => T | Promise<T>; remote: () => Promise<T> }): Promise<{ value: T; where: 'remote' | 'local' }> {
+    const level = this.level;
+    const preferLocal = level === 'offline' || (this.mode === 'predictive' && level !== 'green');
+    if (!preferLocal) {
+      try {
+        return { value: await impl.remote(), where: 'remote' };
+      } catch {
+        // fall through to local
+      }
+    }
+    const value = await impl.local();
+    this.log('compute', `Computed ${label} on-device (${level})`);
+    return { value, where: 'local' };
+  }
+
+  // ---------------------------------------------------------------- internals
+
+  private loop(): void {
+    if (!this.running) return;
+    void this.probe().finally(() => {
+      if (!this.running) return;
+      this.timer = setTimeout(() => this.loop(), PROBE_INTERVAL[this.level]);
+    });
+  }
+
+  private async probe(): Promise<void> {
+    const started = performance.now();
+    let rtt: number | null = null;
+    try {
+      const res = await this.rawFetch(`${this.opts.pingUrl}?t=${Date.now()}`, { method: 'GET', cache: 'no-store' }, this.opts.probeTimeoutMs);
+      await res.arrayBuffer();
+      if (res.ok) rtt = performance.now() - started;
+    } catch {
+      rtt = null;
+    }
+    this.observe(rtt, 'probe');
+    if (this.outbox.size && this.level !== 'offline') void this.kick();
+  }
+
+  private observe(rtt: number | null, source: 'probe' | 'fetch'): void {
+    const prev = this.level;
+    const now = Date.now();
+    const fc = this.forecaster.pushSample({ t: now, rtt, source });
+    this.history.push({ t: now, rtt, risk: fc.risk, level: fc.level });
+    if (this.history.length > 150) this.history.shift();
+    this.state = this.snapshot(fc);
+    if (fc.level !== prev) this.onLevelChange(prev, fc);
+    this.emit();
+  }
+
+  private onLevelChange(from: Level, fc: Forecast): void {
+    const to = fc.level;
+    this.transitions.push({ t: fc.t, from, to, risk: fc.risk, etaSec: fc.etaSec });
+    if (to === 'offline') {
+      this.log('level', 'Connection lost');
+      const pos = this.forecaster.position;
+      if (this.mode === 'predictive' && pos && Date.now() - pos.t < 10_000) {
+        const cell = this.memory.recordDrop(pos);
+        kv.set(this.memoryKey, this.memory.snapshot());
+        this.log('memory', `Remembered dead zone ${cell}`);
+      }
+      return;
+    }
+    if (from === 'offline') {
+      this.log('level', `Back online (${to})`);
+      void this.kick();
+      return;
+    }
+    if (this.mode !== 'predictive') return;
+    if (to === 'green') {
+      this.log('level', 'Network healthy again');
+      void this.kick();
+      return;
+    }
+    if (from === 'green') {
+      const why = fc.reasons[0] ? ` — ${fc.reasons[0]}` : '';
+      this.log('level', `Drop predicted${fc.etaSec ? ` in ~${fc.etaSec}s` : ''}${why}`);
+      void this.prepareForDrop();
+    } else if (to === 'red') {
+      this.log('level', 'Drop imminent: switching reads to cache-first');
+      void this.kick();
+    }
+  }
+
+  /** The proactive part: everything we want done before the link dies. */
+  private async prepareForDrop(): Promise<void> {
+    const pending = this.outbox.count('critical') + this.outbox.count('normal');
+    if (pending) {
+      this.log('flush', `Flushing ${pending} pending write${pending > 1 ? 's' : ''} before the drop`);
+      await this.outbox.drain({ force: true, maxPriority: 'normal' });
+    }
+    const deferred = this.outbox.count('background');
+    if (deferred) this.log('queue', `Holding ${deferred} background request${deferred > 1 ? 's' : ''}`);
+    const urls = this.prefetchers.flatMap((f) => {
+      try {
+        return f();
+      } catch {
+        return [];
+      }
+    });
+    if (urls.length) {
+      const n = await this.prefetch(urls, TIMEOUTS.amber);
+      if (n) this.log('prefetch', `Prefetched ${n} screen${n > 1 ? 's' : ''} for offline use`);
+    }
+  }
+
+  /** Drain the outbox with what the current level allows. */
+  private kick(): Promise<number> {
+    const level = this.level;
+    if (level === 'offline') return Promise.resolve(0);
+    let maxPriority: Priority = 'background';
+    if (this.mode === 'predictive') maxPriority = level === 'green' ? 'background' : level === 'amber' ? 'normal' : 'critical';
+    return this.outbox.drain({ maxPriority });
+  }
+
+  private async transmit(item: OutboxItem): Promise<SendResult> {
+    if (this.level === 'offline') return 'retry';
+    const headers: Record<string, string> = { ...this.opts.headers, 'Idempotency-Key': item.key };
+    let body: BodyInit | null = item.body;
+    if (item.contentType) headers['Content-Type'] = item.contentType;
+    if (
+      this.mode === 'predictive' &&
+      this.level !== 'green' &&
+      typeof item.body === 'string' &&
+      item.body.length >= COMPRESS_MIN_BYTES &&
+      typeof CompressionStream !== 'undefined'
+    ) {
+      const gz = await gzip(item.body);
+      if (gz.size < item.body.length) {
+        body = gz;
+        headers['Content-Encoding'] = 'gzip';
+        this.bytesSaved += item.body.length - gz.size;
+        this.log('compress', `Compressed "${item.label}" ${kb(item.body.length)} → ${kb(gz.size)}`);
+      }
+    }
+    const timeout = 10_000 + item.bytes / 40;
+    try {
+      const res = await this.rawFetch(item.url, { method: item.method, headers, body }, timeout);
+      await res.arrayBuffer().catch(() => undefined);
+      if (res.ok) return 'ok';
+      if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) return 'fail';
+      return 'retry';
+    } catch {
+      this.observe(null, 'fetch');
+      return 'retry';
+    }
+  }
+
+  private async fetchJson<T>(url: string, timeout: number): Promise<T> {
+    const started = performance.now();
+    let res: Response;
+    try {
+      res = await this.rawFetch(url, { method: 'GET', headers: this.opts.headers, cache: 'no-store' }, timeout);
+    } catch (err) {
+      this.observe(null, 'fetch');
+      throw err;
+    }
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (text.length < 8192) this.observe(performance.now() - started, 'fetch');
+    const data = JSON.parse(text) as T;
+    await this.cache.put(url, data, Date.now());
+    return data;
+  }
+
+  private async rawFetch(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.max(1, timeoutMs));
+    try {
+      const headers = { ...this.opts.headers, ...(init.headers as Record<string, string> | undefined) };
+      return await fetch(url, { ...init, headers, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async refresh(url: string, timeout: number): Promise<void> {
+    try {
+      await this.fetchJson(url, timeout);
+    } catch {
+      // stale copy already served
+    }
+  }
+
+  private watchBrowserLocation(): void {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    this.geoWatch = navigator.geolocation.watchPosition(
+      (p) =>
+        this.setPosition({
+          t: Date.now(),
+          lat: p.coords.latitude,
+          lon: p.coords.longitude,
+          speed: p.coords.speed,
+          heading: p.coords.heading,
+        }),
+      () => undefined,
+      { enableHighAccuracy: true, maximumAge: 5000 },
+    );
+  }
+
+  private log(kind: LedgerEntry['kind'], text: string): void {
+    this.ledger.unshift({ t: Date.now(), kind, text });
+    if (this.ledger.length > 60) this.ledger.pop();
+    this.state = this.snapshot(this.state.forecast);
+    this.emit();
+  }
+
+  private snapshot(forecast: Forecast | null = null): PulseState {
+    return {
+      mode: this.mode,
+      level: this.forecaster.currentLevel,
+      forecast,
+      outbox: {
+        size: this.outbox?.size ?? 0,
+        critical: this.outbox?.count('critical') ?? 0,
+        background: this.outbox?.count('background') ?? 0,
+      },
+      cacheEntries: this.cache?.size ?? 0,
+      deadZones: this.memory.size,
+      ledger: this.ledger,
+      history: this.history,
+      bytesSaved: this.bytesSaved,
+    };
+  }
+
+  private emit(): void {
+    this.state = this.snapshot(this.state.forecast);
+    for (const fn of this.listeners) fn();
+  }
+}
+
+export function createWebPulse(options?: WebPulseOptions): WebPulse {
+  return new WebPulse(options);
+}
+
+// ---------------------------------------------------------------- helpers
+
+async function gzip(text: string): Promise<Blob> {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Response(stream).blob();
+}
+
+async function downscale(blob: Blob, maxDim: number, quality: number): Promise<Blob> {
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale));
+  const h = Math.max(1, Math.round(bmp.height * scale));
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no 2d context');
+  ctx.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  return canvas.convertToBlob({ type: 'image/webp', quality });
+}
+
+function kb(bytes: number): string {
+  return bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`;
+}
+
+function shortUrl(url: string): string {
+  return url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+}
