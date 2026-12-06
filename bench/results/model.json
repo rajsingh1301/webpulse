@@ -1,5 +1,5 @@
 {
-  "trainedOn": "31861 probe samples from 400 procedurally generated traces",
+  "trainedOn": "31972 probe samples from 400 procedurally generated traces",
   "features": [
     "log2(rtt / baseline)",
     "rtt slope",
@@ -9,46 +9,54 @@
     "fast vs slow rtt gap"
   ],
   "weights": [
-    0.37,
-    0.744,
-    -0.15,
-    -0.678,
-    0.053,
-    0.668
+    0.304,
+    0.51,
+    -0.175,
+    -1.121,
+    0.381,
+    0.315
   ],
-  "bias": -0.871,
+  "bias": -0.828,
+  "thresholds": {
+    "amber": 0.35,
+    "red": 0.6
+  },
+  "validation": {
+    "recall": 0.558282208588957,
+    "falseAlarmsPerHourOnNoisyLinks": 0.5
+  },
   "heldOut": {
-    "precision": 0.8095238095238095,
-    "recall": 0.7333333333333333,
-    "medianLeadSec": 10.892326026689261,
+    "precision": 0.847457627118644,
+    "recall": 0.49166666666666664,
+    "medianLeadSec": 9.52040174882859,
     "horizonSec": 15,
-    "samples": 5265
+    "samples": 5389
   },
   "perScenario": [
     {
       "id": "metro-tunnel",
       "recall": 1,
-      "medianLeadSec": 14.999971393495798
+      "medianLeadSec": 12.711993757868186
     },
     {
       "id": "rural-4g",
-      "recall": 0.5,
-      "medianLeadSec": 11.028950118925422
+      "recall": 0.475,
+      "medianLeadSec": 8.981320778373629
     },
     {
       "id": "wifi-handoff",
       "recall": 1,
-      "medianLeadSec": 11.084757245378569
+      "medianLeadSec": 8.8097685999237
     },
     {
       "id": "elevator",
-      "recall": 0.75,
-      "medianLeadSec": 3.591463348828256
+      "recall": 0,
+      "medianLeadSec": 0
     },
     {
       "id": "commute",
-      "recall": 0.65,
-      "medianLeadSec": 3.802158235106617
+      "recall": 0,
+      "medianLeadSec": 0
     }
   ]
 }

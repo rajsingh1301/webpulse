@@ -102,8 +102,8 @@ export function syntheticScenario(seed: number): Scenario {
   const rand = rng(seed * 7919 + 13);
   const base = 25 + rand() * 230;
   const kbps = 1500 + rand() * 15000;
-  const jitter = base * (0.1 + rand() * 0.4);
-  const loss0 = rand() < 0.3 ? rand() * 0.03 : 0;
+  const jitter = base * (0.1 + rand() * 0.5);
+  const loss0 = rand() < 0.5 ? rand() * 0.04 : 0;
   const good = (t: number): TracePoint => ({ t, rtt: base, kbps, loss: loss0, jitter });
   const points: TracePoint[] = [good(0)];
   let t = 10 + rand() * 15;

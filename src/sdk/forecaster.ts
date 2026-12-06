@@ -1,10 +1,11 @@
 import { FeatureTracker, TIMEOUT_RTT } from './features.ts';
 import { trendRisk, type ModelWeights } from './model.ts';
+import { WEIGHTS } from './weights.ts';
 import type { DeadZoneMemory } from './deadzones.ts';
 import type { Forecast, GeoFix, Level, NetSample } from './types.ts';
 
-export const AMBER = 0.35;
-export const RED = 0.7;
+export const AMBER = WEIGHTS.amber ?? 0.35;
+export const RED = WEIGHTS.red ?? 0.7;
 /** How long risk must stay low before the level is allowed to step down. */
 const STEP_DOWN_MS = 3000;
 const OFFLINE_AFTER_TIMEOUTS = 2;
@@ -29,9 +30,13 @@ export class Forecaster {
   private lowerSince: number | null = null;
   private lastFix: GeoFix | null = null;
   private opts: ForecasterOptions;
+  private amber: number;
+  private red: number;
 
   constructor(opts: ForecasterOptions) {
     this.opts = opts;
+    this.amber = opts.weights?.amber ?? AMBER;
+    this.red = opts.weights?.red ?? RED;
   }
 
   get currentLevel(): Level {
@@ -82,12 +87,12 @@ export class Forecaster {
       if (f.jitter > f.baseline) reasons.push(`Jitter ${Math.round(f.jitter)} ms`);
       if (mRisk >= 0.2) reasons.push(`Known dead zone ahead (in ~${memEta}s)`);
 
-      if (risk >= AMBER) {
+      if (risk >= this.amber) {
         const candidates: number[] = [];
-        if (tRisk >= AMBER * 0.8) {
+        if (tRisk >= this.amber * 0.8) {
           candidates.push(f.slope > 20 ? clamp((TIMEOUT_RTT - f.rttFast) / f.slope, 1, 30) : 10);
         }
-        if (memEta !== null && mRisk >= AMBER * 0.8) candidates.push(Math.max(1, memEta));
+        if (memEta !== null && mRisk >= this.amber * 0.8) candidates.push(Math.max(1, memEta));
         etaSec = candidates.length ? Math.round(Math.min(...candidates)) : 10;
       }
     }
@@ -95,8 +100,8 @@ export class Forecaster {
     let target: Level;
     if (offline) target = 'offline';
     else if (!this.opts.predictive) target = 'green';
-    else if (risk >= RED) target = 'red';
-    else if (risk >= AMBER) target = 'amber';
+    else if (risk >= this.red) target = 'red';
+    else if (risk >= this.amber) target = 'amber';
     else target = 'green';
 
     if (offline) reasons.unshift(`${this.tracker.consecutiveTimeouts} probes in a row failed`);

@@ -26,6 +26,9 @@ export function vectorize(f: Features): number[] {
 export interface ModelWeights {
   bias: number;
   w: number[];
+  /** risk at which the level becomes amber / red (tuned by the trainer) */
+  amber?: number;
+  red?: number;
 }
 
 /** Logistic model: probability that the connection drops within the forecast horizon. */

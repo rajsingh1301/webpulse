@@ -14,12 +14,21 @@ export class FeatureTracker {
   private fast = NaN;
   private slow = NaN;
   private consecutive = 0;
+  private lastRaw: number[] = [];
+  private filtered: Array<{ t: number; v: number }> = [];
 
   push(s: NetSample): void {
     this.samples.push(s);
     const cutoff = s.t - WINDOW_MS;
     while (this.samples.length && this.samples[0].t < cutoff) this.samples.shift();
-    const v = s.rtt === null ? TIMEOUT_RTT : Math.min(s.rtt, TIMEOUT_RTT);
+    const raw = s.rtt === null ? TIMEOUT_RTT : Math.min(s.rtt, TIMEOUT_RTT);
+    // Median-of-3 filter: one lost or slow probe on a noisy link is not a trend;
+    // two in a row are.
+    this.lastRaw.push(raw);
+    if (this.lastRaw.length > 3) this.lastRaw.shift();
+    const v = median3(this.lastRaw);
+    this.filtered.push({ t: s.t, v });
+    if (this.filtered.length > 8) this.filtered.shift();
     this.fast = Number.isNaN(this.fast) ? v : this.fast + 0.5 * (v - this.fast);
     this.slow = Number.isNaN(this.slow) ? v : this.slow + 0.1 * (v - this.slow);
     this.consecutive = s.rtt === null ? this.consecutive + 1 : 0;
@@ -38,6 +47,8 @@ export class FeatureTracker {
     this.fast = NaN;
     this.slow = NaN;
     this.consecutive = 0;
+    this.lastRaw = [];
+    this.filtered = [];
   }
 
   features(): Features {
@@ -45,15 +56,15 @@ export class FeatureTracker {
     const ok = ss.filter((s) => s.rtt !== null).map((s) => s.rtt as number);
     const baseline = Math.max(20, ok.length >= 3 ? percentile(ok, 0.2) : Number.isNaN(this.slow) ? 100 : this.slow);
 
-    const recent = ss.slice(-8);
-    const slope = recent.length >= 3 ? regressionSlope(recent) : 0;
+    const slope = this.filtered.length >= 3 ? regressionSlope(this.filtered) : 0;
 
-    const recentOk = recent.filter((s) => s.rtt !== null).map((s) => s.rtt as number);
+    // Jitter on the filtered series, so one slow probe does not look like instability.
     let jitter = 0;
-    if (recentOk.length >= 2) {
+    const fv = this.filtered;
+    if (fv.length >= 2) {
       let sum = 0;
-      for (let i = 1; i < recentOk.length; i++) sum += Math.abs(recentOk[i] - recentOk[i - 1]);
-      jitter = sum / (recentOk.length - 1);
+      for (let i = 1; i < fv.length; i++) sum += Math.abs(fv[i].v - fv[i - 1].v);
+      jitter = sum / (fv.length - 1);
     }
 
     const last10 = ss.slice(-10);
@@ -78,8 +89,14 @@ function percentile(values: number[], p: number): number {
   return sorted[idx];
 }
 
-/** Least-squares slope of RTT over time, in ms per second. */
-function regressionSlope(ss: NetSample[]): number {
+function median3(v: number[]): number {
+  if (v.length < 3) return v[v.length - 1];
+  const [a, b, c] = v;
+  return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+}
+
+/** Least-squares slope of (filtered) RTT over time, in ms per second. */
+function regressionSlope(ss: Array<{ t: number; v: number }>): number {
   const n = ss.length;
   const t0 = ss[0].t;
   let sx = 0;
@@ -88,7 +105,7 @@ function regressionSlope(ss: NetSample[]): number {
   let sxy = 0;
   for (const s of ss) {
     const x = (s.t - t0) / 1000;
-    const y = s.rtt === null ? TIMEOUT_RTT : Math.min(s.rtt, TIMEOUT_RTT);
+    const y = s.v;
     sx += x;
     sy += y;
     sxx += x * x;
