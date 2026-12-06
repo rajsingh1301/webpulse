@@ -311,10 +311,28 @@ export function createAppServer() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  createAppServer().listen(PORT, () => {
-    console.log(`WebPulse demo running at http://localhost:${PORT}`);
-    console.log(`  Compare view:  http://localhost:${PORT}/compare`);
-    console.log(`  Rider app:     http://localhost:${PORT}/app`);
-    console.log(`  Benchmarks:    http://localhost:${PORT}/results`);
+  const server = createAppServer();
+  const explicit = process.env.PORT !== undefined;
+  let port = PORT;
+  server.on('error', (err: NodeJS.ErrnoException) => {
+    // Port taken (often an earlier `npm start` still running): try the next one, unless PORT was set explicitly.
+    if (err.code === 'EADDRINUSE' && !explicit && port < PORT + 10) {
+      console.log(`Port ${port} is busy, trying ${port + 1}…`);
+      port += 1;
+      server.listen(port);
+      return;
+    }
+    if (err.code === 'EADDRINUSE') {
+      console.error(`Port ${port} is already in use. Stop the other server (Ctrl+C in its terminal) or run: PORT=3000 npm start`);
+      process.exit(1);
+    }
+    throw err;
   });
+  server.on('listening', () => {
+    console.log(`WebPulse demo running at http://localhost:${port}`);
+    console.log(`  Compare view:  http://localhost:${port}/compare`);
+    console.log(`  Rider app:     http://localhost:${port}/app`);
+    console.log(`  Benchmarks:    http://localhost:${port}/results`);
+  });
+  server.listen(port);
 }
