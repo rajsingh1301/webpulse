@@ -221,6 +221,11 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
   }
   // Request travels to the server.
   if (!(await net.travel(wireBytes))) return;
+  if (!url.pathname.startsWith('/pulse/')) {
+    const d = session(id);
+    d.requests += 1;
+    d.bytesIn += Number(req.headers['content-length'] ?? 0);
+  }
 
   const match = routes.find((r) => r.method === req.method && r.path.test(url.pathname));
   let reply: Reply;

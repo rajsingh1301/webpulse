@@ -3,27 +3,9 @@
  * Compare page can run three apps side by side against one server.
  */
 
-export type OrderStatus = 'assigned' | 'picked' | 'delivered';
+import type { EarningsSummary, OrderDetail, OrderStatus, OrderSummary, Truth } from '../src/shared/types.ts';
 
-export interface OrderSummary {
-  id: string;
-  customer: string;
-  area: string;
-  amount: number;
-  payment: 'cod' | 'prepaid';
-  status: OrderStatus;
-  eta: string;
-}
-
-export interface OrderDetail extends OrderSummary {
-  phone: string;
-  address: string;
-  landmark: string;
-  instructions: string;
-  items: Array<{ name: string; qty: number; price: number }>;
-  history: Array<{ at: string; text: string }>;
-  route: Array<{ step: number; text: string; meters: number }>;
-}
+export type { OrderDetail, OrderStatus, OrderSummary };
 
 export interface Payment {
   id: string;
@@ -44,6 +26,9 @@ export interface SessionData {
   /** idempotency key -> cached response */
   idem: Map<string, { status: number; body: unknown }>;
   replays: number;
+  /** request body bytes received over the emulated link (including retries) */
+  bytesIn: number;
+  requests: number;
 }
 
 const CUSTOMERS = [
@@ -117,6 +102,8 @@ export function session(id: string): SessionData {
       received: new Map(),
       idem: new Map(),
       replays: 0,
+      bytesIn: 0,
+      requests: 0,
     };
     sessions.set(id, s);
   }
@@ -139,7 +126,7 @@ export function summaries(s: SessionData): OrderSummary[] {
   }));
 }
 
-export function earnings(s: SessionData) {
+export function earnings(s: SessionData): EarningsSummary {
   const delivered = [...s.orders.values()].filter((o) => o.status === 'delivered');
   const paidOrders = new Set(s.payments.map((p) => p.orderId));
   const cash = s.payments.filter((p) => p.method === 'cash').reduce((a, p) => a + p.amount, 0);
@@ -154,7 +141,7 @@ export function earnings(s: SessionData) {
   };
 }
 
-export function truth(s: SessionData) {
+export function truth(s: SessionData): Truth {
   const perOrder = new Map<string, number>();
   for (const p of s.payments) perOrder.set(p.orderId, (perOrder.get(p.orderId) ?? 0) + 1);
   const duplicatePayments = [...perOrder.values()].reduce((a, n) => a + Math.max(0, n - 1), 0);
@@ -167,5 +154,7 @@ export function truth(s: SessionData) {
     proofBytes: s.proofs.reduce((a, p) => a + p.bytes, 0),
     events: s.events,
     idempotentReplays: s.replays,
+    bytesIn: s.bytesIn,
+    requests: s.requests,
   };
 }

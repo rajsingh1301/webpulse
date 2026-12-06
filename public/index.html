@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1d">
+<meta name="description" content="WebPulse predicts network drops seconds before they happen and prepares the app before the user feels them.">
+<title>WebPulse · Network weather for web apps</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/dist/app.css">
+</head>
+<body>
+<div class="landing">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="logo"></span>WebPulse</a>
+    <nav><a href="/compare">Live comparison</a><a href="/app">Rider app</a><a href="/results">Benchmarks</a><a href="https://github.com/rajsingh1301/webpulse">GitHub</a></nav>
+  </header>
+  <section class="landing-hero">
+    <h1>Your app should know the network is about to <em>drop</em>, before your user does.</h1>
+    <p>WebPulse forecasts connectivity drops seconds ahead, from live latency probes and the places your users lose signal every day. Then it acts first: syncs what matters, saves the next screens, shrinks uploads and switches to offline mode, so the drop is a non-event.</p>
+    <div class="cta">
+      <a class="btn primary" href="/compare">▶ Watch the live comparison</a>
+      <a class="btn" href="/app">Open the rider app</a>
+      <a class="btn" href="/results">See the benchmarks</a>
+    </div>
+  </section>
+  <section class="features">
+    <div class="feature"><h3>📈 Trend forecaster</h3><p>A tiny logistic model reads RTT level, slope, jitter and probe loss every second and outputs a drop risk with an ETA. Trained on emulated traces, runs in the browser in microseconds.</p></div>
+    <div class="feature"><h3>📍 Dead-Zone Memory</h3><p>Learns where the connection dies (geohash cells, stored only on the device) and warns 20+ seconds before you reach the tunnel, even when the signal gives no hint.</p></div>
+    <div class="feature"><h3>⚡ Pre-drop flush</h3><p>The moment a drop is predicted, pending writes are sent critical-first, with idempotency keys so retries can never charge twice.</p></div>
+    <div class="feature"><h3>🗂 Predictive prefetch</h3><p>Screens the user is likely to open next are saved while the link still works, so they open instantly during the outage.</p></div>
+    <div class="feature"><h3>🗜 Adaptive payloads</h3><p>On a fading link, photos are downscaled and JSON is gzip-compressed in the browser; analytics wait until the network is healthy.</p></div>
+    <div class="feature"><h3>🧠 Compute placement</h3><p>Work that normally runs on the server (like earnings summaries) moves on-device when the network is at risk.</p></div>
+  </section>
+  <pre class="code">import { createWebPulse } from 'webpulse';
+
+const pulse = createWebPulse({ mode: 'predictive' });
+await pulse.start();
+
+pulse.onPrefetch(() => ['/api/orders', ...nextOrders.map(o => `/api/orders/${o.id}`)]);
+
+const { data } = await pulse.get('/api/orders/42');                              // level-aware read
+await pulse.send('POST', '/api/payments', payment, { priority: 'critical' });   // durable, idempotent write
+const photo = await pulse.prepareImage(blob);                                     // shrinks only when at risk</pre>
+  <footer class="footer">WebPulse · SpectoV National Hackathon 2026 · Track 2: Web Development (04SNH-WD-04)</footer>
+</div>
+</body>
+</html>

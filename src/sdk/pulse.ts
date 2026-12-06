@@ -14,6 +14,8 @@ export interface WebPulseOptions {
   headers?: Record<string, string>;
   /** Storage namespace, so several apps/sessions on one origin stay separate. */
   namespace?: string;
+  /** Namespace for Dead-Zone Memory (defaults to `namespace`). Share it across sessions of one device. */
+  memoryNamespace?: string;
   /** 'browser' uses navigator.geolocation; 'manual' expects setPosition(); 'off' disables Dead-Zone Memory input. */
   location?: 'browser' | 'manual' | 'off';
   probeTimeoutMs?: number;
@@ -87,7 +89,7 @@ export class WebPulse {
   private forecaster: Forecaster;
   private outbox: Outbox;
   private cache: ResponseCache;
-  private opts: Required<Omit<WebPulseOptions, 'headers'>> & { headers: Record<string, string> };
+  private opts: Required<Omit<WebPulseOptions, 'headers' | 'memoryNamespace'>> & { headers: Record<string, string> };
   private listeners = new Set<() => void>();
   private state: PulseState;
   private ledger: LedgerEntry[] = [];
@@ -111,7 +113,7 @@ export class WebPulse {
       probeTimeoutMs: options.probeTimeoutMs ?? 2500,
     };
     this.mode = this.opts.mode;
-    this.memoryKey = `webpulse:${this.opts.namespace}:deadzones`;
+    this.memoryKey = `webpulse:${options.memoryNamespace ?? this.opts.namespace}:deadzones`;
     this.memory = new DeadZoneMemory(kv.get<DeadZoneSnapshot>(this.memoryKey));
     this.forecaster = new Forecaster({ predictive: this.mode === 'predictive', memory: this.memory });
     this.cache = new ResponseCache(`webpulse:${this.opts.namespace}`);
