@@ -5,16 +5,17 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.6"
   },
   "scripts": {
-    "build": "node scripts/build.ts",
-    "start": "node server/index.ts",
-    "dev": "node scripts/build.ts && node server/index.ts",
+    "build": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/build.ts",
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning server/index.ts",
+    "dev": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/build.ts && node --experimental-strip-types --disable-warning=ExperimentalWarning server/index.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.sw.json",
-    "test": "node --test \"test/**/*.test.ts\"",
-    "train": "node bench/train.ts",
-    "bench": "node bench/run.ts",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
+    "train": "node --experimental-strip-types --disable-warning=ExperimentalWarning bench/train.ts",
+    "bench": "node --experimental-strip-types --disable-warning=ExperimentalWarning bench/run.ts",
+    "report": "node --experimental-strip-types --disable-warning=ExperimentalWarning bench/report.ts",
     "check": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {

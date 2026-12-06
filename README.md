@@ -48,7 +48,7 @@ All of it is a **zero-dependency TypeScript SDK, ~7 KB gzipped**.
 
 ## Try it
 
-Requires Node.js ≥ 22.18 (TypeScript runs natively, no build step for the server).
+Requires Node.js ≥ 22.6 (the server and scripts run TypeScript directly via Node's built-in type stripping). Always use the `npm run …` scripts: they pass the flag that older Node 22 versions need.
 
 ```bash
 git clone https://github.com/rajsingh1301/webpulse.git
@@ -153,7 +153,7 @@ test/           unit + integration tests (node:test)
 | Command | What it does |
 |---|---|
 | `npm run build` | bundle the app, service worker and SDK with esbuild |
-| `npm start` | start the server on port 8080 (`PORT` to change) |
+| `npm start` | start the server on port 8080 (`PORT=3000 npm start` to change) |
 | `npm test` | unit and integration tests |
 | `npm run typecheck` | strict TypeScript checks for browser, worker and Node code |
 | `npm run train` | train the risk model and evaluate it on held-out scenarios |
