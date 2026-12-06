@@ -23,14 +23,14 @@
   },
   "validation": {
     "recall": 0.6095238095238096,
-    "falseAlertShareOfHealthyTime": 0.03478943238294533
+    "falseAlertShareOfHealthyTime": 0.03391455972101133
   },
   "heldOut": {
-    "precision": 0.8492063492063492,
-    "recall": 0.5285714285714286,
-    "medianLeadSec": 10.891739506740123,
+    "precision": 0.8188976377952756,
+    "recall": 0.5357142857142857,
+    "medianLeadSec": 10.73645396064967,
     "horizonSec": 15,
-    "samples": 6493
+    "samples": 6459
   },
   "perScenario": [
     {
@@ -41,7 +41,7 @@
     {
       "id": "rural-4g",
       "recall": 0.475,
-      "medianLeadSec": 9.591463348828256
+      "medianLeadSec": 9.898997743614018
     },
     {
       "id": "wifi-handoff",
@@ -55,8 +55,8 @@
     },
     {
       "id": "crowded-market",
-      "recall": 0.65,
-      "medianLeadSec": 32.80215823510662
+      "recall": 0.7,
+      "medianLeadSec": 28.8097685999237
     },
     {
       "id": "commute",

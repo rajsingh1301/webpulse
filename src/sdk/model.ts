@@ -33,7 +33,8 @@ export interface ModelWeights {
 
 /** Logistic model: probability that the connection drops within the forecast horizon. */
 export function trendRisk(f: Features, m: ModelWeights = WEIGHTS): number {
-  if (f.samples < 3) return 0;
+  // Too little history to tell a trend from connection warm-up.
+  if (f.samples < 6) return 0;
   const x = vectorize(f);
   let z = m.bias;
   for (let i = 0; i < x.length; i++) z += (m.w[i] ?? 0) * x[i];

@@ -325,7 +325,9 @@ export class WebPulse {
     if (!this.running) return;
     void this.probe().finally(() => {
       if (!this.running) return;
-      this.timer = setTimeout(() => this.loop(), PROBE_INTERVAL[this.level]);
+      // After a failed probe, check again quickly: confirming "offline" sooner helps everything else.
+      const lastFailed = this.forecaster.tracker.consecutiveTimeouts > 0;
+      this.timer = setTimeout(() => this.loop(), lastFailed ? 300 : PROBE_INTERVAL[this.level]);
     });
   }
 
