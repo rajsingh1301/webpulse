@@ -21,7 +21,7 @@ import type { Truth } from '../src/shared/types.ts';
 import type { Metrics } from '../src/app/rider.ts';
 
 const RUNS = Number(process.env.BENCH_RUNS ?? 1);
-const SCENARIO_IDS = (process.env.BENCH_SCENARIOS ?? 'metro-tunnel,rural-4g,wifi-handoff,elevator').split(',');
+const SCENARIO_IDS = (process.env.BENCH_SCENARIOS ?? 'metro-tunnel,rural-4g,wifi-handoff,elevator,crowded-market').split(',');
 const COMMUTE_DAYS = Number(process.env.BENCH_DAYS ?? 4);
 const MODES: BenchMode[] = ['baseline', 'reactive', 'predictive'];
 

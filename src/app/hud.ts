@@ -34,7 +34,7 @@ function draw(root: HTMLElement, s: PulseState, compact: boolean): void {
     { class: 'hud-head' },
     h('span', { class: `chip chip-${s.level}` }, h('i', { class: 'dot' }), LEVEL_TEXT[s.level]),
     predictive
-      ? h('span', { class: 'hud-risk' }, h('b', {}, `${risk}%`), ' drop risk')
+      ? h('span', { class: 'hud-risk' }, h('b', {}, `${risk}%`), s.level === 'green' ? ' drop risk · low' : ' drop risk')
       : h('span', { class: 'hud-risk muted' }, 'reactive: no forecast'),
     f?.etaSec ? h('span', { class: 'hud-eta' }, `~${f.etaSec}s to drop`) : null,
   );

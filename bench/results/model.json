@@ -26,11 +26,11 @@
     "falseAlertShareOfHealthyTime": 0.03478943238294533
   },
   "heldOut": {
-    "precision": 1,
-    "recall": 0.5083333333333333,
-    "medianLeadSec": 10.192436713259667,
+    "precision": 0.8492063492063492,
+    "recall": 0.5285714285714286,
+    "medianLeadSec": 10.891739506740123,
     "horizonSec": 15,
-    "samples": 5316
+    "samples": 6493
   },
   "perScenario": [
     {
@@ -52,6 +52,11 @@
       "id": "elevator",
       "recall": 0.05,
       "medianLeadSec": 4.076579459477216
+    },
+    {
+      "id": "crowded-market",
+      "recall": 0.65,
+      "medianLeadSec": 32.80215823510662
     },
     {
       "id": "commute",

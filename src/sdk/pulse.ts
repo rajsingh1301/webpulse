@@ -1,6 +1,6 @@
 import { ResponseCache } from './cache.ts';
 import { DeadZoneMemory, type DeadZoneSnapshot } from './deadzones.ts';
-import { AMBER, Forecaster } from './forecaster.ts';
+import { Forecaster } from './forecaster.ts';
 import { Outbox, type OutboxItem, type SendResult } from './outbox.ts';
 import { createStore, kv } from './store.ts';
 import type { Forecast, GeoFix, LedgerEntry, Level, Mode, Priority } from './types.ts';
@@ -288,8 +288,7 @@ export class WebPulse {
 
   /** Shrink an image when the network is at risk. Returns the original otherwise. */
   async prepareImage(blob: Blob): Promise<Blob> {
-    const f = this.state.forecast;
-    const atRisk = this.mode === 'predictive' && (this.level !== 'green' || (f !== null && f.risk >= AMBER * 0.9));
+    const atRisk = this.mode === 'predictive' && this.level !== 'green';
     if (!atRisk) return blob;
     try {
       const small = await downscale(blob, 640, 0.55);

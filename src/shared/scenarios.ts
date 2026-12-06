@@ -125,6 +125,22 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: 'crowded-market',
+    name: 'Crowded market',
+    description: 'An overloaded tower: the link stays up but drops packets for a minute, with one 5 s blackout. Retries charge twice.',
+    duration: 80,
+    points: [
+      { t: 0, rtt: 120, kbps: 4000, loss: 0.01, jitter: 30 },
+      { t: 10, rtt: 350, kbps: 600, loss: 0.06, jitter: 150 },
+      { t: 25, rtt: 600, kbps: 300, loss: 0.12, jitter: 250 },
+      down(40),
+      { t: 45, rtt: 500, kbps: 350, loss: 0.1, jitter: 200 },
+      { t: 60, rtt: 300, kbps: 800, loss: 0.05, jitter: 120 },
+      { t: 70, rtt: 150, kbps: 3000, loss: 0.02, jitter: 40 },
+      { t: 80, rtt: 140, kbps: 3500, loss: 0.01, jitter: 30 },
+    ],
+  },
+  {
     id: 'commute',
     name: 'Daily metro commute',
     description:

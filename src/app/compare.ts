@@ -224,6 +224,7 @@ function drawVerdict(): void {
   const bm = b.snap?.metrics;
   const rm = r.snap?.metrics;
   if (pm && bm) {
+    items.push(h('li', {}, h('b', {}, `${bm.ordersCompleted} → ${pm.ordersCompleted}`), ' orders completed'));
     items.push(h('li', {}, h('b', {}, `${bm.errorsShown} → ${pm.errorsShown}`), ' errors shown to the rider'));
     items.push(h('li', {}, h('b', {}, `${fmtMs(bm.blockedMs)} → ${fmtMs(pm.blockedMs)}`), ' stuck on spinners'));
     items.push(h('li', {}, h('b', {}, `${lostActions(b) ?? 0} → ${lostActions(p) ?? 0}`), ' lost actions'));

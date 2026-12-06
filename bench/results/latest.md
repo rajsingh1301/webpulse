@@ -1,26 +1,17 @@
 # WebPulse benchmark results
 
-Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network. Generated 2026-12-06T01:31:07.681Z.
+Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network. Generated 2026-12-06T01:36:04.362Z.
 
-## Leaving Wi-Fi
+## Crowded market
 
 | Metric | Standard | Offline-first | WebPulse |
 |---|---:|---:|---:|
-| Orders completed | 8 | 8 | 8 |
+| Orders completed | 5 | 8 | 8 |
 | Errors shown to rider | 0 | 0 | 0 |
-| Time stuck on spinners (ms) | 15143 | 7628 | 1428 |
+| Time stuck on spinners (ms) | 37355 | 17700 | 5941 |
 | Lost actions | 0 | 0 | 0 |
 | Duplicate payments | 0 | 0 | 0 |
-| Bytes uploaded | 2473496 | 2473533 | 1573723 |
-| Median action→server (ms) | 102 | 233 | 228 |
+| Bytes uploaded | 1545187 | 2781693 | 973774 |
+| Median action→server (ms) | 464 | 7651 | 2678 |
 
-WebPulse warning before first drop: **12.2 s**
-
-## Dead-Zone Memory (daily commute)
-
-| Day | Warning before tunnel |
-|---|---:|
-| 1 | 0.2 s |
-| 2 | 27.8 s |
-| 3 | 27.8 s |
-| 4 | 32 s |
+WebPulse warning before first drop: **35.1 s**
