@@ -23,7 +23,7 @@ Same scripted rider, same emulated network, three builds of the app, run automat
 
 Full per-scenario tables: [bench/results/latest.md](bench/results/latest.md) · live: `/results` page.
 
-![Live comparison](docs/screenshots/compare.png)
+![Inside the metro tunnel: the standard app is stuck uploading, offline-first cannot load, WebPulse keeps working from saved screens](docs/screenshots/compare-tunnel.png)
 <!-- RESULTS:END -->
 
 ## The problem
@@ -112,7 +112,7 @@ flowchart LR
   F --> F5[On-device compute]
 ```
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · presentation: [docs/WebPulse-SNH26.pptx](docs/WebPulse-SNH26.pptx) · demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
 
 ## How we measured
 
@@ -157,7 +157,7 @@ test/           unit + integration tests (node:test)
 | `npm test` | unit and integration tests |
 | `npm run typecheck` | strict TypeScript checks for browser, worker and Node code |
 | `npm run train` | train the risk model and evaluate it on held-out scenarios |
-| `npm run bench` | end-to-end benchmark (≈15 min; `BENCH_RUNS=3` to average) |
+| `npm run bench` | end-to-end benchmark (≈25 min for 2 runs; run `npx playwright install chromium` once first) |
 
 ## Tech stack
 

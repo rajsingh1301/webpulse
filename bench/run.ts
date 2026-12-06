@@ -5,7 +5,7 @@
  * rider experienced and what the server actually received.
  *
  *   npm run build && npm run bench            # 1 run per scenario
- *   BENCH_RUNS=3 npm run bench                # average of 3
+ *   BENCH_RUNS=2 npm run bench                # average of 2 (used for the README)
  *
  * Writes bench/results/latest.json and bench/results/latest.md
  */
