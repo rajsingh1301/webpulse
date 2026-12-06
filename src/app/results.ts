@@ -103,7 +103,26 @@ function render(r: BenchResults): void {
   );
 }
 
+mount(root, h('div', { class: 'results' }, h('p', { class: 'state-line', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), 'Loading benchmark results…')));
+
 fetch('/bench-results/latest.json', { cache: 'no-store' })
   .then((r) => (r.ok ? (r.json() as Promise<BenchResults>) : Promise.reject(new Error(String(r.status)))))
   .then(render)
-  .catch(() => mount(root, h('div', { class: 'results' }, h('p', {}, 'No benchmark results yet. Run '), h('code', {}, 'npm run bench'))));
+  .catch(() =>
+    mount(
+      root,
+      h(
+        'div',
+        { class: 'results' },
+        h(
+          'div',
+          { class: 'state-panel', role: 'alert' },
+          h('b', {}, 'No benchmark results to show yet'),
+          h('p', {}, 'Results are created by running the benchmark once. In the project folder, run:'),
+          h('pre', {}, 'npx playwright install chromium\nnpm run bench'),
+          h('p', {}, 'It takes about 25 minutes. Then reload this page. Meanwhile, the live comparison shows the same thing in 80 seconds.'),
+          h('a', { class: 'btn primary', href: '/compare' }, 'Open the live comparison'),
+        ),
+      ),
+    ),
+  );

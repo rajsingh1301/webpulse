@@ -27,6 +27,7 @@ A demo food-delivery rider app runs in three builds (standard, offline-first, We
 * Live forecast HUD and action ledger ("what WebPulse just did and why")
 * Network Lab: per-session network emulator (RTT, jitter, bandwidth, loss, outages, lost responses)
 * Side-by-side live comparison and reproducible end-to-end benchmark
+* Usable by first-time users: guided rider flow (step tracker, "next up" order), validated cash-payment and custom-network forms, clear loading / error / empty states, mobile layout with app tabs, keyboard focus and reduced-motion support
 
 ## Technology stack
 

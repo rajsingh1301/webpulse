@@ -71,3 +71,13 @@ test('scenario start reports state', async () => {
   assert.equal(s.scenario, 'metro-tunnel');
   assert.ok(s.state.rtt > 0);
 });
+
+test('manual network settings are validated', async () => {
+  const bad = await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: 't7', state: { rtt: -5, kbps: 100, loss: 0, down: false } }) });
+  assert.equal(bad.status, 400);
+  assert.match(((await bad.json()) as { error: string }).error, /rtt/);
+  const badLoss = await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: 't7', state: { rtt: 50, kbps: 100, loss: 5, down: false } }) });
+  assert.equal(badLoss.status, 400);
+  const ok = await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: 't7', state: { rtt: 50, kbps: 100, loss: 0.05, down: false } }) });
+  assert.equal(ok.status, 200);
+});

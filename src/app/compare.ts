@@ -27,6 +27,7 @@ interface Snapshot {
 }
 
 interface Column {
+  section?: HTMLElement;
   mode: Mode;
   frame: HTMLIFrameElement;
   board: HTMLElement;
@@ -49,8 +50,26 @@ const verdict = h('div', { class: 'verdict' });
 const grid = h('div', { class: 'grid3' });
 const runBtn = h('button', { class: 'btn primary big', onclick: () => void runAll() }, '▶ Run this scenario');
 const status = h('div', { class: 'run-status', 'aria-live': 'polite' });
+function setStatus(text: string, error = false): void {
+  status.textContent = text;
+  status.classList.toggle('is-error', error);
+}
 const dayTag = h('span', { class: 'day-tag' });
 const picker = h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Network scenario' });
+// On phones only one app fits: tabs choose which one is shown.
+const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose which app to watch' });
+let activeTab = 2;
+function drawTabs(): void {
+  tabs.replaceChildren(
+    ...MODES.map((m, i) =>
+      h('button', { role: 'tab', class: i === activeTab ? 'active' : '', 'aria-selected': i === activeTab ? 'true' : 'false', onclick: () => {
+        activeTab = i;
+        drawTabs();
+      } }, m.title.replace(' app', '')),
+    ),
+  );
+  columns.forEach((c, i) => c.section?.classList.toggle('tab-active', i === activeTab));
+}
 
 function busy(): boolean {
   return phase === 'running' || phase === 'loading' || phase === 'settling';
@@ -156,24 +175,26 @@ function setupColumns(): void {
     const frame = h('iframe', { title: `${title} demo`, src: `/app?embed=1&mode=${mode}&session=${session}` }) as HTMLIFrameElement;
     return { mode, frame, board: h('div', { class: 'board' }), doing: h('div', { class: 'doing' }), session, snap: null, truth: null };
   });
-  grid.replaceChildren(
-    ...columns.map((c, i) =>
-      h(
-        'section',
-        { class: `col col-${c.mode}` },
-        h('header', {}, h('b', {}, MODES[i].title), h('small', {}, MODES[i].sub)),
-        c.doing,
-        c.frame,
-        h('div', { class: 'board-title' }, 'Scoreboard'),
-        c.board,
-      ),
-    ),
-  );
+  for (const [i, c] of columns.entries()) {
+    c.section = h(
+      'section',
+      { class: `col col-${c.mode} is-loading`, 'aria-label': MODES[i].title },
+      h('header', {}, h('b', {}, MODES[i].title), h('small', {}, MODES[i].sub)),
+      c.doing,
+      h('div', { class: 'frame-wrap' }, c.frame, h('div', { class: 'frame-loading', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), 'Starting this app…')),
+      h('div', { class: 'board-title' }, 'Scoreboard'),
+      c.board,
+    );
+  }
+  grid.replaceChildren(...columns.map((c) => c.section as HTMLElement));
+  drawTabs();
   verdict.replaceChildren();
   phase = 'idle';
-  status.textContent = 'Ready. Press Run: all three apps start together.';
+  setStatus('Ready. Press Run and all three apps start together.');
   // Hold the link in the scenario's starting state while the apps load, so they learn the real baseline.
-  void fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 3_600_000 }) });
+  fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 3_600_000 }) }).catch(() =>
+    setStatus('Can’t reach the demo server. Start it with `npm start` in your terminal, then reload this page.', true),
+  );
   runBtn.removeAttribute('disabled');
   runBtn.textContent = '▶ Run this scenario';
   drawBoards();
@@ -184,7 +205,10 @@ window.addEventListener('message', (e) => {
   const snap = e.data as Snapshot;
   if (snap?.type !== 'metrics') return;
   const col = columns.find((c) => c.session === snap.session);
-  if (col) col.snap = snap;
+  if (col) {
+    if (!col.snap) col.section?.classList.remove('is-loading');
+    col.snap = snap;
+  }
 });
 
 function lostActions(c: Column): number | null {
@@ -235,6 +259,7 @@ function drawBoards(): void {
       rows.push(h('div', { class: `row${lead ? ' best' : ''}`, title: 'How long before the first drop WebPulse raised the alarm' }, h('span', {}, 'Warning before the drop'), h('b', {}, lead === null ? '…' : lead > 0 ? `${lead.toFixed(1)} s ★` : 'none')));
     }
     c.board.replaceChildren(...rows);
+    if (phase === 'idle') c.board.prepend(h('p', { class: 'board-hint' }, 'Press “Run this scenario” to fill this in.'));
 
     // Live caption: what this app is doing right now.
     const s = c.snap;
@@ -263,17 +288,33 @@ async function runAll(): Promise<void> {
   phase = 'loading';
   runBtn.setAttribute('disabled', '');
   drawPicker();
-  status.textContent = 'Loading three copies of the app…';
+  setStatus('Loading three copies of the app…');
   const t0 = Date.now();
   while (columns.some((c) => !c.snap) && Date.now() - t0 < 15_000) await sleep(200);
   // A few seconds of probes on the starting link, so each app learns what "normal" looks like.
   await sleep(Math.max(0, 4000 - (Date.now() - t0)));
 
-  const res = await fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 2500 }) });
-  ({ startAt } = (await res.json()) as { startAt: number });
+  if (columns.some((c) => !c.snap)) {
+    phase = 'idle';
+    runBtn.removeAttribute('disabled');
+    drawPicker();
+    setStatus('The apps didn’t finish loading. Check that `npm start` is running, then reload this page.', true);
+    return;
+  }
+  try {
+    const res = await fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 2500 }) });
+    if (!res.ok) throw new Error(String(res.status));
+    ({ startAt } = (await res.json()) as { startAt: number });
+  } catch {
+    phase = 'idle';
+    runBtn.removeAttribute('disabled');
+    drawPicker();
+    setStatus('Can’t reach the demo server. Start it with `npm start`, then press Run again.', true);
+    return;
+  }
   for (const c of columns) c.frame.contentWindow?.postMessage({ type: 'run', scenario: scenario.id, startAt, autopilot: true }, location.origin);
   phase = 'running';
-  status.textContent = 'Running: same rider, same taps, same network in all three apps.';
+  setStatus('Running: same rider, same taps, same network in all three apps.');
 
   const end = startAt + scenario.duration * 1000;
   while (Date.now() < end) {
@@ -282,7 +323,7 @@ async function runAll(): Promise<void> {
     await sleep(250);
   }
   phase = 'settling';
-  status.textContent = 'Network restored. Letting saved work sync…';
+  setStatus('Network restored. Letting saved work sync…');
   const settleEnd = Date.now() + 12_000;
   while (Date.now() < settleEnd && columns.some((c) => (c.snap?.outbox ?? 0) > 0)) {
     drawBoards();
@@ -291,15 +332,19 @@ async function runAll(): Promise<void> {
   await sleep(1000);
   for (const c of columns) {
     c.frame.contentWindow?.postMessage({ type: 'stop' }, location.origin);
-    c.truth = (await (await fetch(`/lab/truth?s=${c.session}`)).json()) as Truth;
+    try {
+      c.truth = (await (await fetch(`/lab/truth?s=${c.session}`)).json()) as Truth;
+    } catch {
+      c.truth = null;
+    }
   }
-  await fetch('/lab/stop', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session) }) });
+  await fetch('/lab/stop', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session) }) }).catch(() => undefined);
   phase = 'done';
   if (scenario.route) {
     day += 1;
     sessionStorage.setItem('webpulse:day', String(day));
   }
-  status.textContent = 'Finished. ★ marks the best result in each row.';
+  setStatus('Finished. ★ marks the best result in each row.');
   drawTrace(null);
   drawBoards();
   drawVerdict();
@@ -386,6 +431,7 @@ mount(
     traceBox,
     legend,
     verdict,
+    tabs,
     grid,
   ),
 );

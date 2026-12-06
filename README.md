@@ -63,7 +63,7 @@ npm start
 Then open:
 
 * **http://localhost:8080/compare**: the live comparison. Pick a scenario, press **Run**: three copies of the rider app (standard, offline-first, WebPulse) do the same deliveries on the same emulated network, side by side, with a live scoreboard.
-* **http://localhost:8080/app**: the rider app on its own, with the forecast HUD and a Network Lab to replay scenarios or cut the network.
+* **http://localhost:8080/app**: the rider app on its own. The highlighted order and the step tracker show what to do next; the forecast panel explains every decision; the Network Lab replays scenarios, turns the network off, or applies your own latency / speed / loss (with input checks).
 * **http://localhost:8080/results**: benchmark results and predictor quality.
 
 For the **Dead-Zone Memory** demo, choose *Daily metro commute* on the Compare page and run it two or three times: day 1 gets almost no warning, day 2 onwards gets ~30 s.

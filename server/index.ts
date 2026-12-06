@@ -117,7 +117,16 @@ async function lab(req: IncomingMessage, url: URL, body: Buffer): Promise<Reply 
   }
   if (p === '/lab/manual' && req.method === 'POST') {
     const b = json<{ session: string; state: { rtt: number; kbps: number; loss: number; jitter?: number; down: boolean } | null }>();
-    setManual(b.session, b.state ? { jitter: 0, ...b.state } : null);
+    const st = b.state;
+    if (typeof b.session !== 'string' || !/^[\w-]{1,64}$/.test(b.session)) return { status: 400, body: { error: 'session must be 1-64 letters, digits, - or _' } };
+    if (st) {
+      const bad = (v: unknown, lo: number, hi: number) => typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi;
+      if (bad(st.rtt, 1, 10_000)) return { status: 400, body: { error: 'rtt must be a number from 1 to 10000 ms' } };
+      if (bad(st.kbps, 0, 1_000_000)) return { status: 400, body: { error: 'kbps must be a number from 0 to 1000000' } };
+      if (bad(st.loss, 0, 1)) return { status: 400, body: { error: 'loss must be a number from 0 to 1' } };
+      if (st.jitter !== undefined && bad(st.jitter, 0, 10_000)) return { status: 400, body: { error: 'jitter must be a number from 0 to 10000 ms' } };
+    }
+    setManual(b.session, st ? { jitter: 0, ...st, down: !!st.down } : null);
     return { status: 200, body: { ok: true } };
   }
   if (p === '/lab/reset' && req.method === 'POST') {
