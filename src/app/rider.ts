@@ -23,7 +23,18 @@ export interface Metrics {
   acks: Array<{ id: string; at: number; ackAt: number | null }>;
 }
 
-type View = { name: 'list' } | { name: 'order'; id: string; detail: OrderDetail | null; fromCache: boolean; error: string | null };
+interface MapState {
+  status: 'loading' | 'ok' | 'error';
+  url?: string;
+  quality?: 'hd' | 'lite';
+  bytes?: number;
+  fromCache?: boolean;
+  error?: string;
+}
+
+type View =
+  | { name: 'list' }
+  | { name: 'order'; id: string; detail: OrderDetail | null; fromCache: boolean; error: string | null; map: MapState };
 
 interface Toast {
   id: number;
@@ -35,6 +46,10 @@ export interface RiderOptions {
   session: string;
   /** element shown in the header to reflect network state */
   netBadge?: () => HTMLElement | null;
+  /** one line describing how often orders are refreshed right now */
+  syncLabel?: () => string | null;
+  /** short explanation of the map quality decision */
+  mapNote?: (m: { quality: 'hd' | 'lite'; fromCache: boolean }) => string;
 }
 
 /** The demo app: a food-delivery rider's day. Same UI for all modes; only the Api differs. */
@@ -85,8 +100,37 @@ export class RiderApp {
     });
   }
 
+  /** Background refresh (periodic sync): never blocks or alarms the rider. */
+  async refreshOrders(): Promise<void> {
+    const r = await this.api.orders();
+    const local = new Map(this.orders.map((o) => [o.id, o.status]));
+    this.orders = r.data.map((o) => ({ ...o, status: maxStatus(o.status, local.get(o.id)) }));
+    this.lastRefresh = Date.now();
+    this.render();
+  }
+
+  lastRefresh: number | null = null;
+
+  private async loadMap(id: string): Promise<void> {
+    try {
+      const m = await this.api.orderMap(id);
+      if (this.view.name !== 'order' || this.view.id !== id) return;
+      this.releaseMap();
+      this.view = { ...this.view, map: { status: 'ok', url: URL.createObjectURL(m.blob), quality: m.quality, bytes: m.blob.size, fromCache: m.fromCache } };
+    } catch (e) {
+      if (this.view.name !== 'order' || this.view.id !== id) return;
+      this.view = { ...this.view, map: { status: 'error', error: (e as Error).message } };
+    }
+    this.render();
+  }
+
+  private releaseMap(): void {
+    if (this.view.name === 'order' && this.view.map.url) URL.revokeObjectURL(this.view.map.url);
+  }
+
   async openOrder(id: string): Promise<boolean> {
-    this.view = { name: 'order', id, detail: null, fromCache: false, error: null };
+    this.releaseMap();
+    this.view = { name: 'order', id, detail: null, fromCache: false, error: null, map: { status: 'loading' } };
     this.render();
     let ok = true;
     await this.read('Opening order', async () => {
@@ -102,10 +146,12 @@ export class RiderApp {
         throw e;
       }
     });
+    if (ok) void this.loadMap(id);
     return ok;
   }
 
   async backToList(): Promise<boolean> {
+    this.releaseMap();
     this.view = { name: 'list' };
     this.render();
     return this.loadOrders();
@@ -128,7 +174,8 @@ export class RiderApp {
       if (!ok) return false;
       this.proofDone.add(id);
     }
-    const ok = await this.write(`${id}-delivered`, 'Marking delivered', () => this.api.setStatus(id, 'delivered', this.aid(id, 'delivered')), id);
+    const trail = gpsTrail(id);
+    const ok = await this.write(`${id}-delivered`, 'Marking delivered', () => this.api.setStatus(id, 'delivered', this.aid(id, 'delivered'), { trail }), id);
     if (ok) this.setLocalStatus(id, 'delivered');
     return ok;
   }
@@ -302,6 +349,7 @@ export class RiderApp {
         h('div', {}, h('small', {}, 'Delivered'), h('b', {}, `${done}/${this.orders.length}`)),
         this.summary?.where === 'local' ? h('span', { class: 'tag' }, 'computed on device') : '',
       ),
+      this.syncLine(),
       this.orders.length === 0 ? h('p', { class: 'empty' }, 'No orders loaded yet.') : '',
       h('ul', { class: 'orders' }, this.orders.map((o) => this.orderCard(o))),
     );
@@ -342,6 +390,7 @@ export class RiderApp {
       { class: 'detail' },
       v.fromCache ? h('div', { class: 'banner' }, 'Showing saved copy — you are offline') : '',
       h('div', { class: 'card' }, h('b', {}, d.customer), h('div', {}, d.address), h('small', {}, `📍 ${d.landmark}`), h('small', {}, `📞 ${d.phone}`)),
+      this.mapCard(v.map),
       h('div', { class: 'card note' }, h('small', {}, 'Instructions'), h('div', {}, d.instructions)),
       h(
         'div',
@@ -352,6 +401,26 @@ export class RiderApp {
       ),
       pend ? h('div', { class: 'sync-note' }, `⏳ ${pend} update${pend > 1 ? 's' : ''} saved on this phone, will sync automatically`) : '',
       h('div', { class: 'actions' }, this.actionsFor(d.id, status)),
+    );
+  }
+
+  private syncLine(): HTMLElement | string {
+    const label = this.opts.syncLabel?.();
+    if (!label) return '';
+    const ago = this.lastRefresh ? Math.round((Date.now() - this.lastRefresh) / 1000) : null;
+    return h('div', { class: 'sync-line' }, h('span', {}, `🔄 ${label}`), ago !== null ? h('small', {}, `updated ${ago}s ago`) : '');
+  }
+
+  private mapCard(m: MapState): HTMLElement {
+    if (m.status === 'loading') return h('div', { class: 'card map loading' }, h('div', { class: 'map-ph' }, 'Loading map…'));
+    if (m.status === 'error') return h('div', { class: 'card map' }, h('div', { class: 'map-ph' }, `🗺️ ${m.error}`));
+    const kb = Math.max(1, Math.round((m.bytes ?? 0) / 1024));
+    const note = this.opts.mapNote?.({ quality: m.quality ?? 'hd', fromCache: !!m.fromCache }) ?? '';
+    return h(
+      'div',
+      { class: 'card map' },
+      h('img', { src: m.url ?? '', alt: 'Route from restaurant to customer' }),
+      h('div', { class: 'map-meta' }, h('span', { class: `q q-${m.quality}` }, m.quality === 'hd' ? 'HD map' : 'Light map'), h('small', {}, `${kb} KB${m.fromCache ? ' · saved copy' : ''}${note ? ` · ${note}` : ''}`)),
     );
   }
 
@@ -379,4 +448,22 @@ function maxStatus(a: OrderStatus, b: OrderStatus | undefined): OrderStatus {
 
 export function describeMetrics(m: Metrics): string {
   return `${m.ordersCompleted} orders · ${m.errorsShown} errors · ${fmtMs(m.blockedMs)} waiting`;
+}
+
+/** The rider's GPS breadcrumbs for this delivery (sent with "delivered", as real delivery apps do). ~3 KB of JSON. */
+function gpsTrail(orderId: string): Array<{ t: number; lat: number; lon: number; acc: number; spd: number }> {
+  let seed = 0;
+  for (let i = 0; i < orderId.length; i++) seed = (seed * 31 + orderId.charCodeAt(i)) >>> 0;
+  const now = Date.now();
+  return Array.from({ length: 40 }, (_, i) => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = (seed >>> 8) / 2 ** 24;
+    return {
+      t: now - (40 - i) * 15_000,
+      lat: Math.round((28.6139 + i * 0.00042 + j * 0.0001) * 1e6) / 1e6,
+      lon: Math.round((77.209 + i * 0.00051 - j * 0.0001) * 1e6) / 1e6,
+      acc: Math.round(4 + j * 9),
+      spd: Math.round((5 + j * 6) * 10) / 10,
+    };
+  });
 }

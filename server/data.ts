@@ -28,6 +28,8 @@ export interface SessionData {
   replays: number;
   /** request body bytes received over the emulated link (including retries) */
   bytesIn: number;
+  /** response bytes sent over the emulated link */
+  bytesOut: number;
   requests: number;
 }
 
@@ -103,6 +105,7 @@ export function session(id: string): SessionData {
       idem: new Map(),
       replays: 0,
       bytesIn: 0,
+      bytesOut: 0,
       requests: 0,
     };
     sessions.set(id, s);
@@ -155,6 +158,7 @@ export function truth(s: SessionData): Truth {
     events: s.events,
     idempotentReplays: s.replays,
     bytesIn: s.bytesIn,
+    bytesOut: s.bytesOut,
     requests: s.requests,
   };
 }

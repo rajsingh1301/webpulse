@@ -26,6 +26,7 @@ export function markdown(r: BenchResults): string {
     row('Lost actions', 'lostActions', num);
     row('Duplicate payments', 'duplicatePayments', num);
     row('Uploaded over the link', 'bytesUp', kb);
+    row('Downloaded over the link', 'bytesDown', kb);
     row('Median action → server ack', 'medianSyncMs', sec);
     const lead = s.modes.predictive.leadSec;
     lines.push('', `WebPulse warning before the first drop: **${lead === null ? '–' : `${lead.toFixed(1)} s`}**`, '');
@@ -51,7 +52,7 @@ export function summary(r: BenchResults): string[] {
     `| Orders completed | ${num(total('baseline', 'ordersCompleted'))} | ${num(total('reactive', 'ordersCompleted'))} | **${num(total('predictive', 'ordersCompleted'))}** |`,
     `| Errors shown to the rider | ${num(total('baseline', 'errorsShown'))} | ${num(total('reactive', 'errorsShown'))} | **${num(total('predictive', 'errorsShown'))}** |`,
     `| Time stuck on spinners | ${sec(total('baseline', 'blockedMs'))} | ${sec(total('reactive', 'blockedMs'))} | **${sec(total('predictive', 'blockedMs'))}** |`,
-    `| Uploaded over the link | ${kb(total('baseline', 'bytesUp'))} | ${kb(total('reactive', 'bytesUp'))} | **${kb(total('predictive', 'bytesUp'))}** |`,
+    `| Data over the link (up + down) | ${kb(total('baseline', 'bytesUp') + total('baseline', 'bytesDown'))} | ${kb(total('reactive', 'bytesUp') + total('reactive', 'bytesDown'))} | **${kb(total('predictive', 'bytesUp') + total('predictive', 'bytesDown'))}** |`,
     `| Lost actions / duplicate payments | ${num(total('baseline', 'lostActions'))} / ${num(total('baseline', 'duplicatePayments'))} | ${num(total('reactive', 'lostActions'))} / ${num(total('reactive', 'duplicatePayments'))} | **${num(total('predictive', 'lostActions'))} / ${num(total('predictive', 'duplicatePayments'))}** |`,
   ];
 }

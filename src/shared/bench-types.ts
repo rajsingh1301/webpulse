@@ -9,6 +9,8 @@ export interface ModeResult {
   duplicatePayments: number;
   /** request bytes that crossed the emulated link */
   bytesUp: number;
+  /** response bytes that crossed the emulated link (API + images) */
+  bytesDown: number;
   /** median ms from rider action to server acknowledgement */
   medianSyncMs: number | null;
   /** predictive only: seconds of warning before the first outage (0 = none) */

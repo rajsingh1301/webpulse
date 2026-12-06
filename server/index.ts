@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { SCENARIOS } from '../src/shared/scenarios.ts';
 import { link, liveState, setManual, startScenario, stopScenario } from './chaos.ts';
 import { earnings, resetSession, session, summaries, truth, type OrderStatus, type SessionData } from './data.ts';
+import { orderMap } from './map.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.env.PORT ?? 8080);
@@ -14,6 +15,9 @@ const MAX_BODY = 6 * 1024 * 1024;
 interface Reply {
   status: number;
   body?: unknown;
+  /** non-JSON payload (images) */
+  raw?: Buffer;
+  contentType?: string;
   headers?: Record<string, string>;
 }
 
@@ -40,6 +44,12 @@ route('GET', /^\/api\/orders$/, ({ data }) => ({ status: 200, body: summaries(da
 route('GET', /^\/api\/orders\/([\w-]+)$/, ({ data }, [id]) => {
   const o = data.orders.get(id);
   return o ? { status: 200, body: o } : { status: 404, body: { error: 'order not found' } };
+});
+
+route('GET', /^\/api\/orders\/([\w-]+)\/map$/, ({ data, url }, [id]) => {
+  if (!data.orders.has(id)) return { status: 404, body: { error: 'order not found' } };
+  const q = url.searchParams.get('q') === 'lite' ? 'lite' : 'hd';
+  return { status: 200, raw: Buffer.from(orderMap(id, q)), contentType: 'image/svg+xml' };
 });
 
 route('POST', /^\/api\/orders\/([\w-]+)\/status$/, (ctx, [id]) => {
@@ -196,9 +206,14 @@ function readBody(req: IncomingMessage): Promise<Buffer> {
   });
 }
 
+function payloadOf(r: Reply): Buffer {
+  if (r.raw) return r.raw;
+  return r.body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(r.body));
+}
+
 function send(res: ServerResponse, r: Reply): Buffer {
-  const payload = r.body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(r.body));
-  res.writeHead(r.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...r.headers });
+  const payload = payloadOf(r);
+  res.writeHead(r.status, { 'Content-Type': r.raw ? (r.contentType ?? 'application/octet-stream') : 'application/json', 'Cache-Control': 'no-store', ...r.headers });
   res.end(payload);
   return payload;
 }
@@ -265,9 +280,10 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     }
   }
 
-  const payloadSize = reply.body === undefined ? 0 : JSON.stringify(reply.body).length;
+  const payloadSize = payloadOf(reply).length;
   if (!(await net.travel(payloadSize + 300))) return;
-  send(res, reply);
+  const sent = send(res, reply);
+  if (url.pathname.startsWith('/api/')) session(id).bytesOut += sent.length;
 }
 
 export function createAppServer() {

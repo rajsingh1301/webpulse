@@ -240,3 +240,15 @@ body.embed { background: transparent; }
 .code { margin: 0 24px 40px; background: #0c1426; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; font: 13px/1.6 var(--mono); overflow-x: auto; white-space: pre; }
 .footer { padding: 24px; color: var(--muted); border-top: 1px solid var(--line); font-size: 13px; }
 @media (max-width: 800px) { .features { grid-template-columns: 1fr; } }
+
+/* ---------- map + periodic sync (rider app) ---------- */
+.card.map { padding: 0; overflow: hidden; gap: 0; }
+.card.map img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #eef1f4; }
+.map-ph { aspect-ratio: 16 / 9; display: grid; place-items: center; color: #6b7280; font-size: 13px; background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 10px, #eceef2 10px, #eceef2 20px); text-align: center; padding: 8px; }
+.map-meta { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.map-meta small { color: #6b7280; }
+.q { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+.q-hd { background: #dbeafe; color: #1e3a8a; }
+.q-lite { background: #fef3c7; color: #92400e; }
+.sync-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #374151; background: #fff; border: 1px solid #eceef2; border-radius: 10px; padding: 7px 10px; margin-bottom: 10px; }
+.sync-line small { color: #9ca3af; white-space: nowrap; }

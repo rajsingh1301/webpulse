@@ -8,6 +8,12 @@ export interface Read<T> {
   fromCache: boolean;
 }
 
+export interface MapImage {
+  blob: Blob;
+  quality: 'hd' | 'lite';
+  fromCache: boolean;
+}
+
 export interface WriteResult {
   /** true when the write was queued locally instead of confirmed by the server */
   queued: boolean;
@@ -20,7 +26,9 @@ export interface Api {
   readonly mode: AppMode;
   orders(): Promise<Read<OrderSummary[]>>;
   order(id: string): Promise<Read<OrderDetail>>;
-  setStatus(id: string, status: OrderStatus, actionId: string): Promise<WriteResult>;
+  setStatus(id: string, status: OrderStatus, actionId: string, extra?: Record<string, unknown>): Promise<WriteResult>;
+  /** delivery map image; quality may follow the network */
+  orderMap(id: string): Promise<MapImage>;
   uploadProof(id: string, photo: Blob, actionId: string): Promise<WriteResult>;
   pay(orderId: string, amount: number, method: 'upi' | 'cash', actionId: string): Promise<WriteResult>;
   track(event: string, actionId: string): Promise<WriteResult>;
@@ -74,8 +82,22 @@ export class BaselineApi implements Api {
   async order(id: string) {
     return { data: await this.req<OrderDetail>('GET', `/api/orders/${id}`), fromCache: false };
   }
-  setStatus(id: string, status: OrderStatus, actionId: string) {
-    return this.write('POST', `/api/orders/${id}/status`, JSON.stringify({ status, actionId }), 'application/json');
+  setStatus(id: string, status: OrderStatus, actionId: string, extra: Record<string, unknown> = {}) {
+    return this.write('POST', `/api/orders/${id}/status`, JSON.stringify({ status, actionId, ...extra }), 'application/json');
+  }
+  async orderMap(id: string): Promise<MapImage> {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), BASELINE_TIMEOUT);
+    try {
+      const res = await fetch(`/api/orders/${id}/map?q=hd`, { headers: this.headers, signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new NetworkError(`Server error ${res.status}`);
+      return { blob: await res.blob(), quality: 'hd', fromCache: false };
+    } catch (e) {
+      if (e instanceof NetworkError) throw e;
+      throw new NetworkError('Map could not load');
+    } finally {
+      clearTimeout(timer);
+    }
   }
   uploadProof(id: string, photo: Blob, actionId: string) {
     return this.write('POST', `/api/orders/${id}/proof?actionId=${actionId}`, photo, photo.type || 'image/jpeg', 20_000);
@@ -125,8 +147,24 @@ export class PulseApi implements Api {
   order(id: string) {
     return this.read<OrderDetail>(`/api/orders/${id}`);
   }
-  setStatus(id: string, status: OrderStatus, actionId: string) {
-    return this.write('POST', `/api/orders/${id}/status`, { status, actionId }, status === 'delivered' ? 'critical' : 'normal', `${id} ${status}`, actionId);
+  setStatus(id: string, status: OrderStatus, actionId: string, extra: Record<string, unknown> = {}) {
+    return this.write('POST', `/api/orders/${id}/status`, { status, actionId, ...extra }, status === 'delivered' ? 'critical' : 'normal', `${id} ${status}`, actionId);
+  }
+  async orderMap(id: string): Promise<MapImage> {
+    const quality = this.pulse.mediaQuality() === 'high' ? 'hd' : 'lite';
+    const other = quality === 'hd' ? 'lite' : 'hd';
+    try {
+      const r = await this.pulse.getBlob(mapUrl(id, quality));
+      return { blob: r.blob, quality, fromCache: r.source === 'cache' };
+    } catch {
+      // Any saved copy is better than none.
+      try {
+        const r = await this.pulse.getBlob(mapUrl(id, other));
+        return { blob: r.blob, quality: other, fromCache: r.source === 'cache' };
+      } catch {
+        throw new NetworkError('Map not saved for offline use');
+      }
+    }
   }
   uploadProof(id: string, photo: Blob, actionId: string) {
     return this.write('POST', `/api/orders/${id}/proof?actionId=${actionId}`, photo, 'normal', `${id} photo`, actionId);
@@ -151,3 +189,5 @@ export class PulseApi implements Api {
     return this.pulse.prepareImage(photo);
   }
 }
+
+export const mapUrl = (id: string, q: 'hd' | 'lite') => `/api/orders/${id}/map?q=${q}`;

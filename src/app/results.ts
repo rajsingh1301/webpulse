@@ -20,7 +20,8 @@ const METRICS: Metric[] = [
   { key: 'blockedMs', label: 'Time stuck on spinners', fmt: fmtMs, lowerIsBetter: true },
   { key: 'lostActions', label: 'Lost actions', fmt: (v) => String(v), lowerIsBetter: true },
   { key: 'duplicatePayments', label: 'Duplicate payments', fmt: (v) => String(v), lowerIsBetter: true },
-  { key: 'bytesUp', label: 'Uploaded over weak link', fmt: fmtKb, lowerIsBetter: true },
+  { key: 'bytesUp', label: 'Uploaded', fmt: fmtKb, lowerIsBetter: true },
+  { key: 'bytesDown', label: 'Downloaded', fmt: fmtKb, lowerIsBetter: true },
 ];
 
 function bars(values: Record<BenchMode, number>, m: Metric): HTMLElement {

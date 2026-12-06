@@ -72,6 +72,7 @@ function toResult(s: Scenario, snap: Snapshot, truth: Truth, startAt: number, mo
     lostActions: snap.metrics.actionIds.filter((id) => !got.has(id)).length,
     duplicatePayments: truth.duplicatePayments,
     bytesUp: truth.bytesIn,
+    bytesDown: truth.bytesOut,
     medianSyncMs: median(syncs),
     leadSec: mode === 'predictive' && first ? leadTimeSec(snap.transitions, startAt + first.start * 1000) : null,
   };
@@ -117,6 +118,7 @@ function average(runs: Array<Record<BenchMode, ModeResult>>): Record<BenchMode, 
       lostActions: avg('lostActions') ?? 0,
       duplicatePayments: avg('duplicatePayments') ?? 0,
       bytesUp: avg('bytesUp') ?? 0,
+      bytesDown: avg('bytesDown') ?? 0,
       medianSyncMs: avg('medianSyncMs'),
       leadSec: avg('leadSec'),
     };

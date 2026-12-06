@@ -40,5 +40,6 @@ export interface Truth {
   events: number;
   idempotentReplays: number;
   bytesIn: number;
+  bytesOut: number;
   requests: number;
 }

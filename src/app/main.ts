@@ -1,6 +1,6 @@
 import { createWebPulse, type WebPulse } from '../sdk/index.ts';
 import { getScenario, positionAt, SCENARIOS, type Scenario } from '../shared/scenarios.ts';
-import { BaselineApi, PulseApi, type Api, type AppMode } from './api.ts';
+import { BaselineApi, mapUrl, PulseApi, type Api, type AppMode } from './api.ts';
 import { runAutopilot } from './autopilot.ts';
 import { h, mount } from './dom.ts';
 import { createHud, LEVEL_TEXT } from './hud.ts';
@@ -46,15 +46,29 @@ const netBadge = (): HTMLElement | null => {
   return h('span', { class: `chip chip-${lvl}` }, h('i', { class: 'dot' }), LEVEL_TEXT[lvl]);
 };
 
+const syncLabel = (): string => {
+  if (!pulse) return 'New orders checked every 15 s, always';
+  const t = pulse.getState().sync[0];
+  if (!t) return 'New orders';
+  return t.everyMs === null ? 'New-order checks paused to spare the link' : `New orders checked every ${Math.round(t.everyMs / 1000)} s`;
+};
+const mapNote = (m: { quality: 'hd' | 'lite'; fromCache: boolean }): string =>
+  pulse && pulse.mode === 'predictive' && m.quality === 'lite' && !m.fromCache ? 'lighter because a drop is near' : '';
+
 const appRoot = h('div', { class: 'phone-screen' });
-const app = new RiderApp(appRoot, api, { session, netBadge });
+const app = new RiderApp(appRoot, api, { session, netBadge, syncLabel, mapNote });
 pulse?.subscribe(() => app.render());
 
 // Prefetch what the rider will need next when a drop is predicted.
 pulse?.onPrefetch(() => {
   const next = app.orders.filter((o) => o.status !== 'delivered').slice(0, 5);
-  return ['/api/orders', ...next.map((o) => `/api/orders/${o.id}`)];
+  return ['/api/orders', ...next.map((o) => `/api/orders/${o.id}`), ...next.map((o) => ({ url: mapUrl(o.id, 'lite'), as: 'blob' as const }))];
 });
+
+// Periodic sync: check for new orders. With WebPulse the rate follows the forecast;
+// the standard app polls on a fixed timer whatever the network is doing.
+if (pulse) pulse.every('new orders', () => app.refreshOrders(), { healthy: 15_000, atRisk: 30_000 });
+else setInterval(() => void app.refreshOrders().catch(() => undefined), 15_000);
 
 // ------------------------------------------------------------------ simulated GPS for route scenarios
 
