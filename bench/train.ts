@@ -100,23 +100,26 @@ const noisyCalm: Scenario[] = [
     { t: 600, rtt, kbps: 3000, loss, jitter },
   ],
 }));
-let best = { score: -Infinity, amber: 0.35, red: 0.7, recall: 0, faPerHour: 0 };
-for (let amber = 0.3; amber <= 0.8001; amber += 0.05) {
+let best = { score: -Infinity, amber: 0.35, red: 0.7, recall: 0, falseAlertShare: 0 };
+for (let amber = 0.15; amber <= 0.8001; amber += 0.025) {
   const red = Math.min(0.92, amber + 0.25);
   const m: ModelWeights = { ...fitted, amber, red };
   const leads: number[] = [];
-  for (const [i, s] of validation.entries()) leads.push(...evaluate(s, 20_000 + i, m, HORIZON).leads);
-  let falseAlarms = 0;
-  let hours = 0;
-  for (const [i, s] of noisyCalm.entries()) {
-    for (let seed = 0; seed < 3; seed++) falseAlarms += evaluate(s, 30_000 + i * 10 + seed, m, HORIZON).alerts;
-    hours += (3 * s.duration) / 3600;
-  }
+  let falseSec = 0;
+  let healthySec = 0;
+  const add = (r: ReturnType<typeof evaluate>) => {
+    leads.push(...r.leads);
+    falseSec += r.falseAlertSec;
+    healthySec += r.healthySec;
+  };
+  for (const [i, s] of validation.entries()) add(evaluate(s, 20_000 + i, m, HORIZON));
+  for (const [i, s] of noisyCalm.entries()) for (let seed = 0; seed < 3; seed++) add(evaluate(s, 30_000 + i * 10 + seed, m, HORIZON));
   const recall = leads.filter((l) => l >= 3).length / Math.max(1, leads.length);
-  const faPerHour = falseAlarms / hours;
-  // A missed warning costs more than an unneeded prefetch, but constant false alarms waste data and battery.
-  const score = recall - 0.01 * faPerHour;
-  if (score > best.score) best = { score, amber: round(amber), red: round(red), recall, faPerHour };
+  const falseAlertShare = falseSec / Math.max(1, healthySec);
+  // A missed warning costs more than an unneeded prefetch, but warning on a
+  // healthy link wastes data and battery: penalise the share of healthy time spent warning.
+  const score = recall - 4 * falseAlertShare;
+  if (score > best.score) best = { score, amber: round(amber), red: round(red), recall, falseAlertShare };
 }
 console.log('threshold tuning (validation):', best);
 const model: ModelWeights = { ...fitted, amber: best.amber, red: best.red };
@@ -166,7 +169,7 @@ await writeFile(
       weights: model.w,
       bias: model.bias,
       thresholds: { amber: model.amber, red: model.red },
-      validation: { recall: best.recall, falseAlarmsPerHourOnNoisyLinks: best.faPerHour },
+      validation: { recall: best.recall, falseAlertShareOfHealthyTime: best.falseAlertShare },
       heldOut,
       perScenario,
     },

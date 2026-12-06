@@ -1,0 +1,88 @@
+{
+  "generatedAt": "2026-12-06T01:31:07.681Z",
+  "environment": "Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network",
+  "scenarios": [
+    {
+      "id": "wifi-handoff",
+      "name": "Leaving Wi-Fi",
+      "runs": 1,
+      "modes": {
+        "baseline": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 15143,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2473496,
+          "medianSyncMs": 102,
+          "leadSec": null
+        },
+        "reactive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 7628,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2473533,
+          "medianSyncMs": 233,
+          "leadSec": null
+        },
+        "predictive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 1428,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1573723,
+          "medianSyncMs": 228,
+          "leadSec": 12.2
+        }
+      }
+    }
+  ],
+  "commute": [
+    {
+      "day": 1,
+      "leadSec": 0.2
+    },
+    {
+      "day": 2,
+      "leadSec": 27.8
+    },
+    {
+      "day": 3,
+      "leadSec": 27.8
+    },
+    {
+      "day": 4,
+      "leadSec": 32
+    }
+  ],
+  "predictor": {
+    "trainedOn": "69603 probe samples from 400 procedurally generated traces",
+    "heldOut": {
+      "precision": 1,
+      "recall": 0.5083333333333333,
+      "medianLeadSec": 10.192436713259667,
+      "horizonSec": 15,
+      "samples": 5316
+    },
+    "features": [
+      "log2(rtt / baseline)",
+      "rtt slope",
+      "jitter / baseline",
+      "probe loss",
+      "consecutive timeouts",
+      "fast vs slow rtt gap"
+    ],
+    "weights": [
+      0.359,
+      0.525,
+      -0.371,
+      -0.835,
+      0.219,
+      0.788
+    ],
+    "bias": -1.441
+  }
+}

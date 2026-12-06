@@ -62,6 +62,10 @@ export interface EvalResult {
   alerts: number;
   trueAlerts: number;
   samples: number;
+  /** seconds spent warning (amber/red) with no drop coming within the horizon */
+  falseAlertSec: number;
+  /** seconds of healthy link (not in, and not within the horizon of, an outage) */
+  healthySec: number;
 }
 
 /** Run the full Forecaster (with hysteresis and real probe cadence) over a scenario. */
@@ -74,6 +78,8 @@ export function evaluate(s: Scenario, seed: number, weights: ModelWeights | unde
   const transitions: Array<{ t: number; from: Level; to: Level }> = [];
   let t = rand() * 2;
   let samples = 0;
+  let falseAlertSec = 0;
+  let healthySec = 0;
   while (t < s.duration) {
     const f = fc.pushSample({ t: t * 1000, rtt: probe(s, t, rand), source: 'probe' });
     samples++;
@@ -82,7 +88,13 @@ export function evaluate(s: Scenario, seed: number, weights: ModelWeights | unde
       if (level === 'green' && (f.level === 'amber' || f.level === 'red')) warnStarts.push(t);
       level = f.level;
     }
-    t += level === 'green' ? 2 : 1;
+    const step = level === 'green' ? 2 : 1;
+    const nearDrop = outs.some((o) => t >= o.start - horizon - 5 && t < o.end + 5);
+    if (!nearDrop) {
+      healthySec += step;
+      if (level === 'amber' || level === 'red') falseAlertSec += step;
+    }
+    t += step;
   }
   const leads = outs.map((o) => {
     let warnAt: number | null = null;
@@ -94,7 +106,7 @@ export function evaluate(s: Scenario, seed: number, weights: ModelWeights | unde
     return warnAt === null ? 0 : o.start - warnAt;
   });
   const trueAlerts = warnStarts.filter((w) => outs.some((o) => o.start >= w && o.start - w <= horizon + 5)).length;
-  return { leads, alerts: warnStarts.length, trueAlerts, samples };
+  return { leads, alerts: warnStarts.length, trueAlerts, samples, falseAlertSec, healthySec };
 }
 
 /** Procedurally generated traces for training (the named scenarios are kept for evaluation). */
@@ -107,7 +119,7 @@ export function syntheticScenario(seed: number): Scenario {
   const good = (t: number): TracePoint => ({ t, rtt: base, kbps, loss: loss0, jitter });
   const points: TracePoint[] = [good(0)];
   let t = 10 + rand() * 15;
-  const duration = 150;
+  const duration = 300;
   while (t < duration - 30) {
     const kind = rand();
     if (kind < 0.6) {
@@ -133,7 +145,8 @@ export function syntheticScenario(seed: number): Scenario {
       t = t + len;
       points.push(good(t));
     }
-    t += 8 + rand() * 25;
+    // Real links are healthy most of the time.
+    t += 20 + rand() * 60;
   }
   points.push(good(duration));
   points.sort((a, b) => a.t - b.t);

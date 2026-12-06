@@ -116,6 +116,8 @@ function setupColumns(): void {
   );
   verdict.replaceChildren();
   phase = 'idle';
+  // Hold the link in the scenario's starting state while the apps load, so they learn the real baseline.
+  void fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 3_600_000 }) });
   runBtn.removeAttribute('disabled');
   drawBoards();
 }
@@ -174,6 +176,8 @@ async function runAll(): Promise<void> {
   // Wait until every app reports in.
   const t0 = Date.now();
   while (columns.some((c) => !c.snap) && Date.now() - t0 < 15_000) await sleep(200);
+  // A few seconds of probes on the starting link.
+  await sleep(Math.max(0, 4000 - (Date.now() - t0)));
 
   const res = await fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 2500 }) });
   ({ startAt } = (await res.json()) as { startAt: number });

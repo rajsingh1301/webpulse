@@ -289,7 +289,7 @@ export class WebPulse {
   /** Shrink an image when the network is at risk. Returns the original otherwise. */
   async prepareImage(blob: Blob): Promise<Blob> {
     const f = this.state.forecast;
-    const atRisk = this.mode === 'predictive' && (this.level !== 'green' || (f !== null && f.risk >= AMBER * 0.7));
+    const atRisk = this.mode === 'predictive' && (this.level !== 'green' || (f !== null && f.risk >= AMBER * 0.9));
     if (!atRisk) return blob;
     try {
       const small = await downscale(blob, 640, 0.55);
@@ -344,9 +344,12 @@ export class WebPulse {
     if (this.outbox.size && this.level !== 'offline') void this.kick();
   }
 
+  private lastGoodAt = 0;
+
   private observe(rtt: number | null, source: 'probe' | 'fetch'): void {
     const prev = this.level;
     const now = Date.now();
+    if (rtt !== null) this.lastGoodAt = now;
     const fc = this.forecaster.pushSample({ t: now, rtt, source });
     this.history.push({ t: now, rtt, risk: fc.risk, level: fc.level });
     if (this.history.length > 150) this.history.shift();
@@ -360,8 +363,9 @@ export class WebPulse {
     this.transitions.push({ t: fc.t, from, to, risk: fc.risk, etaSec: fc.etaSec });
     if (to === 'offline') {
       this.log('level', 'Connection lost');
-      const pos = this.forecaster.position;
-      if (this.mode === 'predictive' && pos && Date.now() - pos.t < 10_000) {
+      // The link died between the last good probe and now: remember where that was.
+      const pos = this.forecaster.positionAt(this.lastGoodAt || Date.now());
+      if (this.mode === 'predictive' && pos && Date.now() - pos.t < 15_000) {
         const cell = this.memory.recordDrop(pos);
         kv.set(this.memoryKey, this.memory.snapshot());
         this.log('memory', `Remembered dead zone ${cell}`);

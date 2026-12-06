@@ -9,6 +9,8 @@ export const RED = WEIGHTS.red ?? 0.7;
 /** How long risk must stay low before the level is allowed to step down. */
 const STEP_DOWN_MS = 3000;
 const OFFLINE_AFTER_TIMEOUTS = 2;
+const MEMORY_WARN = 0.35;
+const MEMORY_IMMINENT = 0.7;
 
 const RANK: Record<Level, number> = { green: 0, amber: 1, red: 2, offline: 3 };
 
@@ -48,13 +50,24 @@ export class Forecaster {
     return this.evaluate(s.t);
   }
 
+  private fixes: GeoFix[] = [];
+
   pushFix(fix: GeoFix): void {
     this.lastFix = fix;
+    this.fixes.push(fix);
+    while (this.fixes.length && this.fixes[0].t < fix.t - 60_000) this.fixes.shift();
     this.opts.memory?.observe(fix);
   }
 
   get position(): GeoFix | null {
     return this.lastFix;
+  }
+
+  /** Where the device was at time `t` (closest recorded fix). */
+  positionAt(t: number): GeoFix | null {
+    let best: GeoFix | null = null;
+    for (const f of this.fixes) if (!best || Math.abs(f.t - t) < Math.abs(best.t - t)) best = f;
+    return best;
   }
 
   evaluate(now: number): Forecast {
@@ -73,19 +86,20 @@ export class Forecaster {
       if (fix && this.opts.memory && now - fix.t < 10_000) {
         const hit = this.opts.memory.predict(fix);
         if (hit) {
-          mRisk = hit.risk;
+          mRisk = this.calibrateMemory(hit.risk);
           memEta = hit.etaSec;
         }
       }
     }
-    const risk = 1 - (1 - tRisk) * (1 - mRisk);
+    // Either signal alone is enough to act on.
+    const risk = Math.max(tRisk, mRisk);
 
     if (this.opts.predictive) {
       if (f.rttFast > f.baseline * 2) reasons.push(`RTT ${(f.rttFast / f.baseline).toFixed(1)}x above normal`);
       if (f.slope > 40) reasons.push(`RTT rising ${Math.round(f.slope)} ms/s`);
       if (f.loss > 0) reasons.push(`${Math.round(f.loss * 10)} of last 10 probes lost`);
       if (f.jitter > f.baseline) reasons.push(`Jitter ${Math.round(f.jitter)} ms`);
-      if (mRisk >= 0.2) reasons.push(`Known dead zone ahead (in ~${memEta}s)`);
+      if (mRisk >= this.amber * 0.8) reasons.push(`Known dead zone ahead (in ~${memEta}s)`);
 
       if (risk >= this.amber) {
         const candidates: number[] = [];
@@ -117,6 +131,19 @@ export class Forecaster {
       reasons,
       features: f,
     };
+  }
+
+  /**
+   * Dead-Zone Memory scores live on their own scale (0.35 ≈ "warn", 0.7 ≈
+   * "imminent"); map them onto this model's thresholds so both signals mean
+   * the same thing.
+   */
+  private calibrateMemory(m: number): number {
+    const a = this.amber;
+    const r = this.red;
+    if (m < MEMORY_WARN) return (m / MEMORY_WARN) * a * 0.95;
+    if (m < MEMORY_IMMINENT) return a + ((m - MEMORY_WARN) / (MEMORY_IMMINENT - MEMORY_WARN)) * (r - a);
+    return Math.min(1, r + ((m - MEMORY_IMMINENT) / (1 - MEMORY_IMMINENT)) * (1 - r));
   }
 
   private applyHysteresis(target: Level, now: number): void {

@@ -133,7 +133,7 @@ if (embed && window.parent !== window) {
 function labPanel(): HTMLElement {
   const status = h('div', { class: 'lab-status' }, 'Network: real');
   const start = async (scenario: string) => {
-    const r = await fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: [session], scenario, delayMs: 0 }) });
+    const r = await fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: [session], scenario, delayMs: 3000 }) });
     const { startAt } = (await r.json()) as { startAt: number };
     const s = getScenario(scenario);
     if (s) simulateGps(s, startAt);
