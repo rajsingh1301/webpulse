@@ -19,6 +19,7 @@ import { leadTimeSec, median } from '../src/shared/metrics.ts';
 import type { BenchMode, BenchResults, ModeResult, ScenarioResult } from '../src/shared/bench-types.ts';
 import type { Truth } from '../src/shared/types.ts';
 import type { Metrics } from '../src/app/rider.ts';
+import { markdown } from './report.ts';
 
 const RUNS = Number(process.env.BENCH_RUNS ?? 1);
 const SCENARIO_IDS = (process.env.BENCH_SCENARIOS ?? 'metro-tunnel,rural-4g,wifi-handoff,elevator,crowded-market').split(',');
@@ -188,27 +189,3 @@ await writeFile('bench/results/latest.md', markdown(results));
 console.log('Wrote bench/results/latest.json and latest.md');
 await browser.close();
 server.close();
-
-function markdown(r: BenchResults): string {
-  const fmt = (v: number | null, unit = '') => (v === null ? '–' : `${v}${unit}`);
-  const lines = [`# WebPulse benchmark results`, '', `${r.environment}. Generated ${r.generatedAt}.`, ''];
-  for (const s of r.scenarios) {
-    lines.push(`## ${s.name}`, '', '| Metric | Standard | Offline-first | WebPulse |', '|---|---:|---:|---:|');
-    const row = (label: string, k: keyof ModeResult, unit = '') =>
-      lines.push(`| ${label} | ${fmt(s.modes.baseline[k] as number | null, unit)} | ${fmt(s.modes.reactive[k] as number | null, unit)} | ${fmt(s.modes.predictive[k] as number | null, unit)} |`);
-    row('Orders completed', 'ordersCompleted');
-    row('Errors shown to rider', 'errorsShown');
-    row('Time stuck on spinners (ms)', 'blockedMs');
-    row('Lost actions', 'lostActions');
-    row('Duplicate payments', 'duplicatePayments');
-    row('Bytes uploaded', 'bytesUp');
-    row('Median action→server (ms)', 'medianSyncMs');
-    lines.push('', `WebPulse warning before first drop: **${fmt(s.modes.predictive.leadSec, ' s')}**`, '');
-  }
-  if (r.commute.length) {
-    lines.push('## Dead-Zone Memory (daily commute)', '', '| Day | Warning before tunnel |', '|---|---:|');
-    for (const d of r.commute) lines.push(`| ${d.day} | ${d.leadSec} s |`);
-    lines.push('');
-  }
-  return lines.join('\n');
-}

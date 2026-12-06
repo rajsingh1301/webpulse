@@ -227,8 +227,11 @@ function drawVerdict(): void {
     items.push(h('li', {}, h('b', {}, `${bm.ordersCompleted} → ${pm.ordersCompleted}`), ' orders completed'));
     items.push(h('li', {}, h('b', {}, `${bm.errorsShown} → ${pm.errorsShown}`), ' errors shown to the rider'));
     items.push(h('li', {}, h('b', {}, `${fmtMs(bm.blockedMs)} → ${fmtMs(pm.blockedMs)}`), ' stuck on spinners'));
-    items.push(h('li', {}, h('b', {}, `${lostActions(b) ?? 0} → ${lostActions(p) ?? 0}`), ' lost actions'));
-    items.push(h('li', {}, h('b', {}, `${b.truth?.duplicatePayments ?? 0} → ${p.truth?.duplicatePayments ?? 0}`), ' duplicate payments'));
+    const lostB = lostActions(b) ?? 0;
+    const dupB = b.truth?.duplicatePayments ?? 0;
+    if (lostB) items.push(h('li', {}, h('b', {}, `${lostB} → ${lostActions(p) ?? 0}`), ' lost actions'));
+    if (dupB) items.push(h('li', {}, h('b', {}, `${dupB} → ${p.truth?.duplicatePayments ?? 0}`), ' duplicate payments'));
+    if (b.truth && p.truth) items.push(h('li', {}, h('b', {}, `${Math.round(b.truth.bytesIn / 1024)} → ${Math.round(p.truth.bytesIn / 1024)} KB`), ' uploaded'));
   }
   if (pm && rm) {
     const lead = leadTime(p);

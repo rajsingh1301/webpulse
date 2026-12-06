@@ -1,46 +1,211 @@
 {
-  "generatedAt": "2026-12-06T01:36:04.362Z",
+  "generatedAt": "2026-12-06T01:55:49.304Z",
   "environment": "Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network",
   "scenarios": [
     {
-      "id": "crowded-market",
-      "name": "Crowded market",
-      "runs": 1,
+      "id": "metro-tunnel",
+      "name": "Metro tunnel",
+      "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 5,
-          "errorsShown": 0,
-          "blockedMs": 37355,
+          "ordersCompleted": 6,
+          "errorsShown": 1,
+          "blockedMs": 30623,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1545187,
-          "medianSyncMs": 464,
+          "bytesUp": 2162660.5,
+          "medianSyncMs": 85,
           "leadSec": null
         },
         "reactive": {
-          "ordersCompleted": 8,
-          "errorsShown": 0,
-          "blockedMs": 17700,
+          "ordersCompleted": 7,
+          "errorsShown": 5,
+          "blockedMs": 11692.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2781693,
-          "medianSyncMs": 7651,
+          "bytesUp": 2163361.5,
+          "medianSyncMs": 701.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 5941,
+          "blockedMs": 1889,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 973774,
-          "medianSyncMs": 2678,
-          "leadSec": 35.1
+          "bytesUp": 1272461,
+          "medianSyncMs": 1533,
+          "leadSec": 14.6
+        }
+      }
+    },
+    {
+      "id": "rural-4g",
+      "name": "Rural 4G",
+      "runs": 2,
+      "modes": {
+        "baseline": {
+          "ordersCompleted": 6,
+          "errorsShown": 0,
+          "blockedMs": 34665,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1852313,
+          "medianSyncMs": 230.5,
+          "leadSec": null
+        },
+        "reactive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0.5,
+          "blockedMs": 17254,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2470858,
+          "medianSyncMs": 2500,
+          "leadSec": null
+        },
+        "predictive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 10539,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1722583.5,
+          "medianSyncMs": 2682,
+          "leadSec": 14.2
+        }
+      }
+    },
+    {
+      "id": "wifi-handoff",
+      "name": "Leaving Wi-Fi",
+      "runs": 2,
+      "modes": {
+        "baseline": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 15818.5,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2624945.5,
+          "medianSyncMs": 112,
+          "leadSec": null
+        },
+        "reactive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 7497,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2470541,
+          "medianSyncMs": 240.5,
+          "leadSec": null
+        },
+        "predictive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 2802.5,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1571453.5,
+          "medianSyncMs": 361.5,
+          "leadSec": 12.1
+        }
+      }
+    },
+    {
+      "id": "elevator",
+      "name": "Lift / basement",
+      "runs": 2,
+      "modes": {
+        "baseline": {
+          "ordersCompleted": 7,
+          "errorsShown": 0,
+          "blockedMs": 24022.5,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2162138.5,
+          "medianSyncMs": 79.5,
+          "leadSec": null
+        },
+        "reactive": {
+          "ordersCompleted": 8,
+          "errorsShown": 1,
+          "blockedMs": 10570.5,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2471272,
+          "medianSyncMs": 550.5,
+          "leadSec": null
+        },
+        "predictive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 5896,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1871784.5,
+          "medianSyncMs": 1087.5,
+          "leadSec": 3.1
+        }
+      }
+    },
+    {
+      "id": "crowded-market",
+      "name": "Crowded market",
+      "runs": 2,
+      "modes": {
+        "baseline": {
+          "ordersCompleted": 5,
+          "errorsShown": 0,
+          "blockedMs": 39860,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1698513,
+          "medianSyncMs": 569.5,
+          "leadSec": null
+        },
+        "reactive": {
+          "ordersCompleted": 7.5,
+          "errorsShown": 0,
+          "blockedMs": 17444,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 2625682.5,
+          "medianSyncMs": 7664.5,
+          "leadSec": null
+        },
+        "predictive": {
+          "ordersCompleted": 8,
+          "errorsShown": 0,
+          "blockedMs": 12588.5,
+          "lostActions": 0,
+          "duplicatePayments": 0,
+          "bytesUp": 1577132,
+          "medianSyncMs": 3733,
+          "leadSec": 0.3
         }
       }
     }
   ],
-  "commute": [],
+  "commute": [
+    {
+      "day": 1,
+      "leadSec": 0.4
+    },
+    {
+      "day": 2,
+      "leadSec": 27.9
+    },
+    {
+      "day": 3,
+      "leadSec": 27.9
+    },
+    {
+      "day": 4,
+      "leadSec": 32
+    }
+  ],
   "predictor": {
     "trainedOn": "69603 probe samples from 400 procedurally generated traces",
     "heldOut": {

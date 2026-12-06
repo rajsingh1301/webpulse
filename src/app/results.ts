@@ -57,8 +57,10 @@ function render(r: BenchResults): void {
         { class: 'hero-grid' },
         hero('Errors shown to the rider', String(errB), String(errP), 'all scenarios, standard → WebPulse'),
         hero('Time stuck on spinners', fmtMs(stuckB), fmtMs(stuckP), 'all scenarios'),
-        hero('Lost actions', String(lostB), String(lostP), 'writes that never reached the server'),
-        hero('Duplicate payments', String(dupB), String(dupP), 'charged twice after a retry'),
+        hero('Orders completed', String(sum(r, 'baseline', 'ordersCompleted')), String(sum(r, 'predictive', 'ordersCompleted')), 'same rider script, same time'),
+        lostB + dupB > 0
+          ? hero('Lost or double-charged', String(lostB + dupB), String(lostP + dupP), 'writes lost or applied twice')
+          : hero('Uploaded on the link', fmtKb(sum(r, 'baseline', 'bytesUp')), fmtKb(sum(r, 'predictive', 'bytesUp')), 'photos shrink only when a drop is near'),
       ),
       r.scenarios.map((s) =>
         h(
