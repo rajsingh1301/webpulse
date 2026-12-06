@@ -1,5 +1,7 @@
-export { createWebPulse, WebPulse, OfflineError } from './pulse.ts';
-export type { WebPulseOptions, PulseState, ReadResult, WriteHandle, HistoryPoint, Transition } from './pulse.ts';
+export { createWebPulse, WebPulse, OfflineError, gzip } from './pulse.ts';
+export type { WebPulseOptions, PulseState, ReadResult, WriteHandle, HistoryPoint, Transition, PrefetchItem, BlobResult } from './pulse.ts';
+export { SyncScheduler, intervalFor } from './scheduler.ts';
+export type { SyncOptions, SyncTaskInfo } from './scheduler.ts';
 export { createReactHook } from './react.ts';
 export { DeadZoneMemory } from './deadzones.ts';
 export { Forecaster, AMBER, RED } from './forecaster.ts';

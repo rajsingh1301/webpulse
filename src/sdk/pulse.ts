@@ -3,6 +3,7 @@ import { DeadZoneMemory, type DeadZoneSnapshot } from './deadzones.ts';
 import { Forecaster } from './forecaster.ts';
 import { Outbox, type OutboxItem, type SendResult } from './outbox.ts';
 import { createStore, kv } from './store.ts';
+import { SyncScheduler, type SyncOptions, type SyncTaskInfo } from './scheduler.ts';
 import type { Forecast, GeoFix, LedgerEntry, Level, Mode, Priority } from './types.ts';
 
 export interface WebPulseOptions {
@@ -46,6 +47,16 @@ export interface PulseState {
   ledger: LedgerEntry[];
   history: HistoryPoint[];
   bytesSaved: number;
+  /** periodic sync tasks and their current interval (null = paused) */
+  sync: SyncTaskInfo[];
+}
+
+/** A URL to save for offline use: JSON by default, or a binary file (image, etc.). */
+export type PrefetchItem = string | { url: string; as: 'blob' };
+
+export interface BlobResult {
+  blob: Blob;
+  source: 'network' | 'cache';
 }
 
 export interface ReadResult<T> {
@@ -94,7 +105,8 @@ export class WebPulse {
   private state: PulseState;
   private ledger: LedgerEntry[] = [];
   private history: HistoryPoint[] = [];
-  private prefetchers: Array<() => string[]> = [];
+  private prefetchers: Array<() => PrefetchItem[]> = [];
+  private scheduler: SyncScheduler;
   private waiters = new Map<string, { resolve: () => void }>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
@@ -130,6 +142,7 @@ export class WebPulse {
       },
       onChange: () => this.emit(),
     });
+    this.scheduler = new SyncScheduler(this.mode, () => this.emit());
     this.state = this.snapshot();
   }
 
@@ -141,11 +154,13 @@ export class WebPulse {
     await Promise.all([this.outbox.load(), this.cache.warm()]);
     if (this.opts.location === 'browser') this.watchBrowserLocation();
     this.log('level', this.mode === 'predictive' ? 'WebPulse started (predictive)' : 'WebPulse started (reactive)');
+    this.scheduler.start(this.level);
     this.loop();
   }
 
   stop(): void {
     this.running = false;
+    this.scheduler.stop();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (this.geoWatch !== null && typeof navigator !== 'undefined') navigator.geolocation?.clearWatch(this.geoWatch);
@@ -165,8 +180,27 @@ export class WebPulse {
     return () => this.listeners.delete(fn);
   };
 
+  /**
+   * Periodic sync (e.g. "check for new orders") whose frequency follows the forecast:
+   * normal rate when healthy, one immediate run when a drop is predicted then a slower rate,
+   * paused when the drop is imminent or the device is offline, and an immediate catch-up on recovery.
+   */
+  every(name: string, run: () => Promise<unknown> | unknown, opts?: SyncOptions): () => void {
+    const off = this.scheduler.add(name, run, opts);
+    this.emit();
+    return () => {
+      off();
+      this.emit();
+    };
+  }
+
+  /** Media quality to request right now: full quality on a healthy link, light versions when a drop is near. */
+  mediaQuality(): 'high' | 'low' {
+    return this.mode === 'predictive' && this.level !== 'green' ? 'low' : 'high';
+  }
+
   /** Register a function that lists URLs the user is likely to need next. Called when a drop is predicted. */
-  onPrefetch(fn: () => string[]): () => void {
+  onPrefetch(fn: () => PrefetchItem[]): () => void {
     this.prefetchers.push(fn);
     return () => {
       this.prefetchers = this.prefetchers.filter((f) => f !== fn);
@@ -216,15 +250,39 @@ export class WebPulse {
     }
   }
 
+  /** Binary GET (images, files) with the same level-aware strategy as get(). */
+  async getBlob(url: string): Promise<BlobResult> {
+    const level = this.level;
+    const cached = await this.cache.getBlob(url);
+    if (level === 'offline' || (this.mode === 'predictive' && level === 'red')) {
+      if (cached) return { blob: cached.blob, source: 'cache' };
+      if (level === 'offline') throw new OfflineError();
+    }
+    const timeout = this.mode === 'predictive' ? TIMEOUTS[level] || TIMEOUTS.red : TIMEOUTS.green;
+    try {
+      return { blob: await this.fetchBlob(url, timeout), source: 'network' };
+    } catch (err) {
+      if (cached) return { blob: cached.blob, source: 'cache' };
+      throw err;
+    }
+  }
+
   /** Warm the cache for these URLs now. Returns how many were fetched. */
-  async prefetch(urls: string[], timeout = 4000): Promise<number> {
+  async prefetch(items: PrefetchItem[], timeout = 4000): Promise<number> {
     let n = 0;
-    const queue = [...new Set(urls)];
+    const seen = new Set<string>();
+    const queue = items.filter((it) => {
+      const u = typeof it === 'string' ? it : it.url;
+      if (seen.has(u)) return false;
+      seen.add(u);
+      return true;
+    });
     const worker = async () => {
       while (queue.length) {
-        const url = queue.shift() as string;
+        const it = queue.shift() as PrefetchItem;
         try {
-          await this.fetchJson(url, timeout);
+          if (typeof it === 'string') await this.fetchJson(it, timeout);
+          else await this.fetchBlob(it.url, timeout);
           n++;
         } catch {
           // best effort
@@ -362,6 +420,7 @@ export class WebPulse {
   private onLevelChange(from: Level, fc: Forecast): void {
     const to = fc.level;
     this.transitions.push({ t: fc.t, from, to, risk: fc.risk, etaSec: fc.etaSec });
+    this.adaptSync(from, to);
     if (to === 'offline') {
       this.log('level', 'Connection lost');
       // The link died between the last good probe and now: remember where that was.
@@ -394,6 +453,22 @@ export class WebPulse {
     }
   }
 
+  /** Re-plan periodic sync for the new level and say what changed. */
+  private adaptSync(from: Level, to: Level): void {
+    const ranNow = this.scheduler.setLevel(from, to);
+    const tasks = this.scheduler.info();
+    if (!tasks.length) return;
+    const names = tasks.map((t) => `"${t.name}"`).join(', ');
+    const every = tasks[0].everyMs;
+    const rate = every === null ? 'paused' : `every ${Math.round(every / 1000)} s`;
+    let why = '';
+    if (ranNow && to === 'amber') why = 'synced now before the drop, then ';
+    else if (ranNow) why = 'caught up now, then ';
+    if (every === null && ranNow) this.log('sync', `Sync ${names}: caught up now, paused until the link is stable`);
+    else if (every === null) this.log('sync', `Sync ${names} paused (${to === 'offline' ? 'offline' : 'drop imminent'})`);
+    else if (ranNow || from === 'red' || from === 'offline' || to === 'amber') this.log('sync', `Sync ${names}: ${why}${rate}`);
+  }
+
   /** The proactive part: everything we want done before the link dies. */
   private async prepareForDrop(): Promise<void> {
     const pending = this.outbox.count('critical') + this.outbox.count('normal');
@@ -403,16 +478,16 @@ export class WebPulse {
     }
     const deferred = this.outbox.count('background');
     if (deferred) this.log('queue', `Holding ${deferred} background request${deferred > 1 ? 's' : ''}`);
-    const urls = this.prefetchers.flatMap((f) => {
+    const items = this.prefetchers.flatMap((f) => {
       try {
         return f();
       } catch {
         return [];
       }
     });
-    if (urls.length) {
-      const n = await this.prefetch(urls, TIMEOUTS.amber);
-      if (n) this.log('prefetch', `Prefetched ${n} screen${n > 1 ? 's' : ''} for offline use`);
+    if (items.length) {
+      const n = await this.prefetch(items, TIMEOUTS.amber);
+      if (n) this.log('prefetch', `Saved ${n} screen${n > 1 ? 's' : ''} & images for offline use`);
     }
   }
 
@@ -486,6 +561,20 @@ export class WebPulse {
     }
   }
 
+  private async fetchBlob(url: string, timeout: number): Promise<Blob> {
+    let res: Response;
+    try {
+      res = await this.rawFetch(url, { method: 'GET', headers: this.opts.headers, cache: 'no-store' }, timeout);
+    } catch (err) {
+      this.observe(null, 'fetch');
+      throw err;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    await this.cache.putBlob(url, blob, Date.now());
+    return blob;
+  }
+
   private async refresh(url: string, timeout: number): Promise<void> {
     try {
       await this.fetchJson(url, timeout);
@@ -532,6 +621,7 @@ export class WebPulse {
       ledger: this.ledger,
       history: this.history,
       bytesSaved: this.bytesSaved,
+      sync: this.scheduler?.info() ?? [],
     };
   }
 
@@ -547,7 +637,7 @@ export function createWebPulse(options?: WebPulseOptions): WebPulse {
 
 // ---------------------------------------------------------------- helpers
 
-async function gzip(text: string): Promise<Blob> {
+export async function gzip(text: string): Promise<Blob> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Response(stream).blob();
 }

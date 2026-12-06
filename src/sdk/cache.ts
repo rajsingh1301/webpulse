@@ -47,6 +47,38 @@ export class ResponseCache {
     }
   }
 
+  private blobs = new Map<string, { blob: Blob; at: number }>();
+
+  async getBlob(url: string): Promise<{ blob: Blob; at: number } | null> {
+    const m = this.blobs.get(url);
+    if (m) return m;
+    if (!this.available) return null;
+    try {
+      const c = await caches.open(this.name);
+      const res = await c.match(url);
+      if (!res) return null;
+      const at = Number(res.headers.get('x-webpulse-at') ?? 0);
+      const entry = { blob: await res.blob(), at };
+      this.blobs.set(url, entry);
+      this.keys.add(url);
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  async putBlob(url: string, blob: Blob, at: number): Promise<void> {
+    this.blobs.set(url, { blob, at });
+    this.keys.add(url);
+    if (!this.available) return;
+    try {
+      const c = await caches.open(this.name);
+      await c.put(url, new Response(blob, { headers: { 'content-type': blob.type || 'application/octet-stream', 'x-webpulse-at': String(at) } }));
+    } catch {
+      // memory copy is enough for this session
+    }
+  }
+
   has(url: string): boolean {
     return this.keys.has(url);
   }
@@ -57,6 +89,7 @@ export class ResponseCache {
 
   async clear(): Promise<void> {
     this.memory.clear();
+    this.blobs.clear();
     this.keys.clear();
     if (!this.available) return;
     try {
