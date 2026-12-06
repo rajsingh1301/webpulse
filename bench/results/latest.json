@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T02:20:36.114Z",
+  "generatedAt": "2026-12-06T03:21:55.077Z",
   "environment": "Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network",
   "scenarios": [
     {
@@ -10,32 +10,35 @@
         "baseline": {
           "ordersCompleted": 6,
           "errorsShown": 1,
-          "blockedMs": 30647.5,
+          "blockedMs": 30576.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1853666,
-          "medianSyncMs": 86.8,
+          "bytesUp": 2026467.5,
+          "bytesDown": 359450,
+          "medianSyncMs": 85,
           "leadSec": null
         },
         "reactive": {
-          "ordersCompleted": 6.5,
-          "errorsShown": 4.5,
-          "blockedMs": 9616.5,
+          "ordersCompleted": 7,
+          "errorsShown": 5,
+          "blockedMs": 10908.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2008163.5,
-          "medianSyncMs": 549.8,
+          "bytesUp": 2183780.5,
+          "bytesDown": 417636.5,
+          "medianSyncMs": 519,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 2033.5,
+          "blockedMs": 2642,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1272310,
-          "medianSyncMs": 1103,
-          "leadSec": 16.2
+          "bytesUp": 1287230,
+          "bytesDown": 261154,
+          "medianSyncMs": 1109.5,
+          "leadSec": 9.8
         }
       }
     },
@@ -45,34 +48,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 6,
-          "errorsShown": 0,
-          "blockedMs": 34231.5,
+          "ordersCompleted": 5.5,
+          "errorsShown": 1,
+          "blockedMs": 34987.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1853891.5,
-          "medianSyncMs": 246.8,
+          "bytesUp": 1717516.5,
+          "bytesDown": 329949.5,
+          "medianSyncMs": 277.3,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
-          "errorsShown": 0.5,
-          "blockedMs": 17709,
+          "errorsShown": 1,
+          "blockedMs": 17390.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2627168.5,
-          "medianSyncMs": 1849,
+          "bytesUp": 2497835,
+          "bytesDown": 478345.5,
+          "medianSyncMs": 1768,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 9229.5,
+          "blockedMs": 10622,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1573048,
-          "medianSyncMs": 2257,
-          "leadSec": 11.4
+          "bytesUp": 1588395.5,
+          "bytesDown": 240100.5,
+          "medianSyncMs": 2306.5,
+          "leadSec": 7.5
         }
       }
     },
@@ -82,34 +88,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 8,
-          "errorsShown": 0.5,
-          "blockedMs": 14858,
+          "ordersCompleted": 7.5,
+          "errorsShown": 0,
+          "blockedMs": 18142,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2781875,
-          "medianSyncMs": 108.5,
+          "bytesUp": 2495739.5,
+          "bytesDown": 448668.5,
+          "medianSyncMs": 109.8,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 7470,
+          "blockedMs": 7466.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2472679,
-          "medianSyncMs": 321,
+          "bytesUp": 2496229,
+          "bytesDown": 478371,
+          "medianSyncMs": 289.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 1838.5,
+          "blockedMs": 5466.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1572835.5,
-          "medianSyncMs": 259.5,
-          "leadSec": 12.1
+          "bytesUp": 2040757,
+          "bytesDown": 376305.5,
+          "medianSyncMs": 420,
+          "leadSec": 5.7
         }
       }
     },
@@ -121,32 +130,35 @@
         "baseline": {
           "ordersCompleted": 7,
           "errorsShown": 0,
-          "blockedMs": 23941.5,
+          "blockedMs": 23971,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2162679,
-          "medianSyncMs": 80.8,
+          "bytesUp": 2183506.5,
+          "bytesDown": 419482.5,
+          "medianSyncMs": 82.5,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
           "errorsShown": 1.5,
-          "blockedMs": 10441.5,
+          "blockedMs": 10356.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2471704,
-          "medianSyncMs": 538,
+          "bytesUp": 2496990.5,
+          "bytesDown": 476521.5,
+          "medianSyncMs": 540,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 3935,
+          "blockedMs": 1794.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1721828.5,
-          "medianSyncMs": 1082.5,
-          "leadSec": 4
+          "bytesUp": 1586849.5,
+          "bytesDown": 313612,
+          "medianSyncMs": 1087.5,
+          "leadSec": 3.7
         }
       }
     },
@@ -156,34 +168,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 5,
-          "errorsShown": 0,
-          "blockedMs": 39553.5,
+          "ordersCompleted": 4.5,
+          "errorsShown": 0.5,
+          "blockedMs": 42086.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1699349,
-          "medianSyncMs": 480.8,
+          "bytesUp": 1712617.5,
+          "bytesDown": 272354,
+          "medianSyncMs": 507.8,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 14174,
+          "blockedMs": 13339,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2626433.5,
-          "medianSyncMs": 5102.5,
+          "bytesUp": 2651764.5,
+          "bytesDown": 477755,
+          "medianSyncMs": 8083,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 10678.5,
+          "blockedMs": 9954.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1282095,
-          "medianSyncMs": 2602.5,
-          "leadSec": 3.5
+          "bytesUp": 998109,
+          "bytesDown": 216407,
+          "medianSyncMs": 2469,
+          "leadSec": 28.4
         }
       }
     }
@@ -191,7 +206,7 @@
   "commute": [
     {
       "day": 1,
-      "leadSec": 0
+      "leadSec": 1.1
     },
     {
       "day": 2,
@@ -199,7 +214,7 @@
     },
     {
       "day": 3,
-      "leadSec": 27.8
+      "leadSec": 27.9
     },
     {
       "day": 4,

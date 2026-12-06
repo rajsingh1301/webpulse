@@ -10,11 +10,11 @@ Web apps react to bad networks only after a request has already failed. In India
 
 ## Proposed solution
 
-WebPulse is a zero-dependency TypeScript SDK (~7 KB gzipped) that gives any web app a live "network weather forecast" and acts on it:
+WebPulse is a zero-dependency TypeScript SDK (~8 KB gzipped) that gives any web app a live "network weather forecast" and acts on it:
 
 1. **Forecast:** heartbeat probes and real requests feed a feature tracker (median-filtered RTT level, slope, jitter, loss, timeouts). A logistic-regression model, trained on 400 generated network traces and evaluated on five unseen scenarios, outputs a drop risk and ETA. **Dead-Zone Memory** learns on-device where the connection dies (geohash cells) and, from position, speed and heading, warns ~30 s before a known dead zone, even when the signal gives no warning.
-2. **Act before the drop (amber):** flush pending writes critical-first; prefetch the screens the user will need next; defer analytics; gzip JSON and downscale photos.
-3. **Imminent (red):** cache-first reads, critical writes only, on-device compute.
+2. **Act before the drop (amber):** flush pending writes critical-first; prefetch the screens and map images the user will need next; run periodic sync once, then slow it down; defer analytics; gzip JSON, downscale photos and load light media.
+3. **Imminent (red):** cache-first reads, critical writes only, periodic sync paused, on-device compute.
 4. **Offline:** durable IndexedDB outbox with priorities and idempotency keys (no double charges), cached reads, app shell from a service worker; prioritised drain on recovery.
 
 A demo food-delivery rider app runs in three builds (standard, offline-first, WebPulse). A Compare page plays the same rider script on all three side by side under the same emulated network, with a live scoreboard. An automated Playwright benchmark records what the rider experienced and what the server actually received.
@@ -22,7 +22,7 @@ A demo food-delivery rider app runs in three builds (standard, offline-first, We
 ## Key features
 
 * Drop prediction with ETA and plain-language reasons (trend model + Dead-Zone Memory)
-* Pre-drop flush, predictive prefetch, adaptive payloads, compute placement
+* Pre-drop flush, predictive prefetch, forecast-driven sync frequency, network-aware media quality, adaptive compression, compute placement
 * Durable, prioritised, idempotent outbox; level-aware reads; offline app shell
 * Live forecast HUD and action ledger ("what WebPulse just did and why")
 * Network Lab: per-session network emulator (RTT, jitter, bandwidth, loss, outages, lost responses)

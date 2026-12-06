@@ -41,10 +41,12 @@ The people hit hardest are the ones whose work happens on the move: delivery rid
 | ⚡ **Pre-drop flush** | The moment a drop is predicted, pending writes are sent critical-first, with idempotency keys so a retry can never charge twice. |
 | 🗂 **Predictive prefetch** | Screens the user is likely to open next are saved while the link still works. |
 | 🗜 **Adaptive payloads** | On a fading link, photos are downscaled and JSON is gzip-compressed in the browser; analytics wait for a healthy network. |
+| 🔄 **Adaptive sync** | Background refresh runs every 15 s when healthy, syncs once right before a predicted drop, slows to every 30 s on a weak link, pauses when the drop is imminent and catches up the moment the link returns. |
+| 🖼 **Network-aware media** | Maps load in HD (55 KB) when healthy and as a light version (1 KB) when a drop is near; light copies of the next orders' maps are saved before the drop. |
 | 🧠 **Compute placement** | Work that normally runs on the server moves on-device when the network is at risk. |
 | 💾 **Durable outbox** | Writes persist in IndexedDB, survive reloads, and drain by priority when the link returns. |
 
-All of it is a **zero-dependency TypeScript SDK, ~7 KB gzipped**.
+All of it is a **zero-dependency TypeScript SDK, ~8 KB gzipped**.
 
 ## Try it
 
@@ -66,6 +68,22 @@ Then open:
 
 For the **Dead-Zone Memory** demo, choose *Daily metro commute* on the Compare page and run it two or three times: day 1 gets almost no warning, day 2 onwards gets ~30 s.
 
+## How it maps to the challenge
+
+| The challenge asks for | Where it is |
+|---|---|
+| Network monitoring | heartbeat probes + passive request timing (`src/sdk/pulse.ts`), live HUD |
+| Connectivity prediction | logistic risk model + Dead-Zone Memory → level, ETA, reasons (`forecaster.ts`) |
+| Resource loading | prefetch of next screens and map images before the drop; offline app shell (`sw.ts`) |
+| API calls | level-aware timeouts, cache-first when imminent, critical-first queue, analytics deferred |
+| Synchronization frequency | forecast-driven scheduler (`scheduler.ts`) |
+| Media quality | photos downscaled and maps served light when at risk (`prepareImage`, `mediaQuality`, `getBlob`) |
+| Data compression | gzip of JSON bodies ≥ 1 KB (e.g. the GPS trail sent on delivery) when at risk |
+| Caching | Cache Storage for JSON and images, saved copies served offline |
+| Computation location | `compute()` runs on the server when healthy, on the device when not |
+| Offline capability | IndexedDB outbox with idempotency keys, cached screens, service worker |
+| Measurable improvement | `npm run bench` and the `/compare` page, with server-side truth |
+
 ## Use the SDK
 
 ```ts
@@ -85,6 +103,12 @@ const { synced } = await pulse.send('POST', '/api/payments', payment, { priority
 
 // Shrinks the photo only when the network is at risk.
 const photo = await pulse.prepareImage(blob);
+
+// Periodic sync whose rate follows the forecast (15 s healthy, 30 s at risk, paused when imminent/offline).
+pulse.every('new orders', refreshOrders, { healthy: 15_000, atRisk: 30_000 });
+
+// Media quality for the current forecast, and level-aware binary fetch with offline copies.
+const map = await pulse.getBlob(`/api/orders/42/map?q=${pulse.mediaQuality() === 'high' ? 'hd' : 'lite'}`);
 
 // Server when healthy, device when not.
 const { value } = await pulse.compute('earnings', { remote: fetchSummary, local: sumLocally });
@@ -110,6 +134,7 @@ flowchart LR
   F --> F3[Compress / downscale]
   F --> F4[Cache-first reads]
   F --> F5[On-device compute]
+  F --> F6[Adapt sync rate]
 ```
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · presentation: [docs/WebPulse-SNH26.pptx](docs/WebPulse-SNH26.pptx) · demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
@@ -137,6 +162,7 @@ src/sdk/        WebPulse SDK (zero dependencies)
   forecaster.ts   trend + memory → level, ETA, hysteresis
   deadzones.ts    Dead-Zone Memory (geohash)
   outbox.ts       durable priority queue with idempotency keys
+  scheduler.ts    periodic sync whose rate follows the forecast
   cache.ts        JSON response cache (Cache Storage)
   pulse.ts        runtime: probes, policy engine, reads/writes/compute
   react.ts        React hook adapter
@@ -154,7 +180,7 @@ test/           unit + integration tests (node:test)
 |---|---|
 | `npm run build` | bundle the app, service worker and SDK with esbuild |
 | `npm start` | start the server on port 8080 (`PORT=3000 npm start` to change) |
-| `npm test` | unit and integration tests |
+| `npm test` | unit and integration tests (33), including the SDK running against the real server |
 | `npm run typecheck` | strict TypeScript checks for browser, worker and Node code |
 | `npm run train` | train the risk model and evaluate it on held-out scenarios |
 | `npm run bench` | end-to-end benchmark (≈25 min for 2 runs; run `npx playwright install chromium` once first) |

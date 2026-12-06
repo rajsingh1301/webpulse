@@ -7,7 +7,7 @@ import type { Forecast, GeoFix, Level, NetSample } from './types.ts';
 export const AMBER = WEIGHTS.amber ?? 0.35;
 export const RED = WEIGHTS.red ?? 0.7;
 /** How long risk must stay low before the level is allowed to step down. */
-const STEP_DOWN_MS = 3000;
+const STEP_DOWN_MS = 6000;
 const OFFLINE_AFTER_TIMEOUTS = 2;
 const MEMORY_WARN = 0.35;
 const MEMORY_IMMINENT = 0.7;

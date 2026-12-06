@@ -1,6 +1,6 @@
 # WebPulse architecture
 
-WebPulse is a zero-dependency TypeScript SDK (≈7 KB gzipped) plus a demo app,
+WebPulse is a zero-dependency TypeScript SDK (≈8 KB gzipped) plus a demo app,
 a network-emulating server and a benchmark lab that proves the SDK's effect.
 
 ```mermaid
@@ -80,7 +80,7 @@ onto the trend model's thresholds and the forecast uses `max(trend, memory)`.
 
 * Levels: `green`, `amber` (drop likely), `red` (drop imminent), `offline`
   (2 consecutive probe timeouts).
-* Hysteresis: a level rises immediately but only falls after 3 s of lower risk,
+* Hysteresis: a level rises immediately but only falls after 6 s of lower risk,
   so the app does not flap. Leaving `offline` is immediate on the first good probe.
 * ETA: from the RTT slope (time to reach the timeout RTT) or from the memory
   projection.
@@ -93,7 +93,21 @@ onto the trend model's thresholds and the forecast uses `max(trend, memory)`.
 | **amber** (on entry) | network, 4 s timeout | **flush all pending critical + normal writes now** | **prefetch next screens**, defer analytics, gzip JSON, downscale photos |
 | red | **cache-first**, revalidate in background | critical only | compute on device |
 | offline | cache only | queue (IndexedDB) | — |
-| back online | — | drain by priority with idempotency keys | — |
+| back online | — | drain by priority with idempotency keys | periodic sync catches up immediately |
+
+**Periodic sync** (`src/sdk/scheduler.ts`, `pulse.every()`): 15 s when green; one
+immediate run when a drop is first predicted (a fresh copy before the link
+dies), then 30 s while amber; paused when red or offline; immediate catch-up
+when the link recovers. Reactive mode only pauses when offline.
+
+**Media** (`pulse.mediaQuality()`, `pulse.getBlob()`): the app asks for HD
+images (55 KB map) on a healthy link and light ones (1 KB) when a drop is near.
+Light copies for the next orders are prefetched in the amber window and served
+from Cache Storage when offline or red.
+
+**Compression:** when not green, JSON bodies of 1 KB or more are gzip-compressed
+in the browser (`CompressionStream`) with `Content-Encoding: gzip`; in the demo
+this hits the ~3 KB GPS trail sent with every "delivered" update.
 
 `reactive` mode keeps the outbox and cache but ignores the forecast; it is the
 "good offline-first app" control in the benchmarks.
