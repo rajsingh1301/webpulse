@@ -80,6 +80,7 @@ function simulateGps(s: Scenario, startAt: number): void {
 
 let running = false;
 let stopFlag = false;
+let finished = false;
 async function run(scenarioId: string, startAt: number, autopilot: boolean): Promise<void> {
   const s = getScenario(scenarioId);
   if (!s || running) return;
@@ -93,7 +94,6 @@ async function run(scenarioId: string, startAt: number, autopilot: boolean): Pro
   running = false;
   finished = true;
 }
-let finished = false;
 
 function snapshot() {
   const st = pulse?.getState();
