@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T03:21:55.077Z",
+  "generatedAt": "2026-12-06T03:43:38.598Z",
   "environment": "Headless Chromium 158.0.8127.36 · Node v22.23.5 · 2 CPU · emulated network",
   "scenarios": [
     {
@@ -10,35 +10,35 @@
         "baseline": {
           "ordersCompleted": 6,
           "errorsShown": 1,
-          "blockedMs": 30576.5,
+          "blockedMs": 30620.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2026467.5,
+          "bytesUp": 2025990.5,
           "bytesDown": 359450,
-          "medianSyncMs": 85,
+          "medianSyncMs": 87.8,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 7,
           "errorsShown": 5,
-          "blockedMs": 10908.5,
+          "blockedMs": 10977,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2183780.5,
-          "bytesDown": 417636.5,
-          "medianSyncMs": 519,
+          "bytesUp": 2183855,
+          "bytesDown": 417639,
+          "medianSyncMs": 513.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 2642,
+          "blockedMs": 1976.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1287230,
-          "bytesDown": 261154,
-          "medianSyncMs": 1109.5,
-          "leadSec": 9.8
+          "bytesUp": 1292222.5,
+          "bytesDown": 257887,
+          "medianSyncMs": 1118.5,
+          "leadSec": 14.8
         }
       }
     },
@@ -48,37 +48,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 5.5,
-          "errorsShown": 1,
-          "blockedMs": 34987.5,
+          "ordersCompleted": 6,
+          "errorsShown": 0,
+          "blockedMs": 32595.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1717516.5,
-          "bytesDown": 329949.5,
-          "medianSyncMs": 277.3,
+          "bytesUp": 1873267.5,
+          "bytesDown": 331642,
+          "medianSyncMs": 238.3,
           "leadSec": null
         },
         "reactive": {
-          "ordersCompleted": 8,
+          "ordersCompleted": 7.5,
           "errorsShown": 1,
-          "blockedMs": 17390.5,
+          "blockedMs": 19413,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2497835,
-          "bytesDown": 478345.5,
-          "medianSyncMs": 1768,
+          "bytesUp": 2340028,
+          "bytesDown": 448017,
+          "medianSyncMs": 2055.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 10622,
+          "blockedMs": 8955.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1588395.5,
-          "bytesDown": 240100.5,
-          "medianSyncMs": 2306.5,
-          "leadSec": 7.5
+          "bytesUp": 1132890,
+          "bytesDown": 211352.5,
+          "medianSyncMs": 2354,
+          "leadSec": 15.6
         }
       }
     },
@@ -88,37 +88,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 7.5,
-          "errorsShown": 0,
-          "blockedMs": 18142,
+          "ordersCompleted": 8,
+          "errorsShown": 1,
+          "blockedMs": 13866,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2495739.5,
-          "bytesDown": 448668.5,
-          "medianSyncMs": 109.8,
+          "bytesUp": 2808924.5,
+          "bytesDown": 477855.5,
+          "medianSyncMs": 114.5,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 7466.5,
+          "blockedMs": 7505.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2496229,
-          "bytesDown": 478371,
-          "medianSyncMs": 289.5,
+          "bytesUp": 2495957.5,
+          "bytesDown": 477841.5,
+          "medianSyncMs": 258,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 5466.5,
+          "blockedMs": 1508.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2040757,
-          "bytesDown": 376305.5,
-          "medianSyncMs": 420,
-          "leadSec": 5.7
+          "bytesUp": 1590232,
+          "bytesDown": 318121,
+          "medianSyncMs": 267,
+          "leadSec": 11.4
         }
       }
     },
@@ -130,35 +130,35 @@
         "baseline": {
           "ordersCompleted": 7,
           "errorsShown": 0,
-          "blockedMs": 23971,
+          "blockedMs": 24052.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2183506.5,
-          "bytesDown": 419482.5,
-          "medianSyncMs": 82.5,
+          "bytesUp": 2184146,
+          "bytesDown": 418951,
+          "medianSyncMs": 84,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
-          "errorsShown": 1.5,
-          "blockedMs": 10356.5,
+          "errorsShown": 1,
+          "blockedMs": 10518,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2496990.5,
-          "bytesDown": 476521.5,
-          "medianSyncMs": 540,
+          "bytesUp": 2496201,
+          "bytesDown": 476519.5,
+          "medianSyncMs": 557.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 1794.5,
+          "blockedMs": 1906,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1586849.5,
-          "bytesDown": 313612,
-          "medianSyncMs": 1087.5,
-          "leadSec": 3.7
+          "bytesUp": 1586863.5,
+          "bytesDown": 314144,
+          "medianSyncMs": 1096,
+          "leadSec": 3.5
         }
       }
     },
@@ -168,37 +168,37 @@
       "runs": 2,
       "modes": {
         "baseline": {
-          "ordersCompleted": 4.5,
-          "errorsShown": 0.5,
-          "blockedMs": 42086.5,
+          "ordersCompleted": 5,
+          "errorsShown": 0,
+          "blockedMs": 36975.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 1712617.5,
-          "bytesDown": 272354,
-          "medianSyncMs": 507.8,
+          "bytesUp": 1561314,
+          "bytesDown": 301656,
+          "medianSyncMs": 561.5,
           "leadSec": null
         },
         "reactive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 13339,
+          "blockedMs": 14555,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 2651764.5,
-          "bytesDown": 477755,
-          "medianSyncMs": 8083,
+          "bytesUp": 2804967,
+          "bytesDown": 477769,
+          "medianSyncMs": 7043.5,
           "leadSec": null
         },
         "predictive": {
           "ordersCompleted": 8,
           "errorsShown": 0,
-          "blockedMs": 9954.5,
+          "blockedMs": 9254.5,
           "lostActions": 0,
           "duplicatePayments": 0,
-          "bytesUp": 998109,
-          "bytesDown": 216407,
-          "medianSyncMs": 2469,
-          "leadSec": 28.4
+          "bytesUp": 843386.5,
+          "bytesDown": 161203.5,
+          "medianSyncMs": 2726.5,
+          "leadSec": 4.2
         }
       }
     }
@@ -206,7 +206,7 @@
   "commute": [
     {
       "day": 1,
-      "leadSec": 1.1
+      "leadSec": 1
     },
     {
       "day": 2,
@@ -214,7 +214,7 @@
     },
     {
       "day": 3,
-      "leadSec": 27.9
+      "leadSec": 27.8
     },
     {
       "day": 4,
@@ -224,11 +224,11 @@
   "predictor": {
     "trainedOn": "69603 probe samples from 400 procedurally generated traces",
     "heldOut": {
-      "precision": 0.8188976377952756,
-      "recall": 0.5357142857142857,
-      "medianLeadSec": 10.73645396064967,
+      "precision": 0.8442622950819673,
+      "recall": 0.5571428571428572,
+      "medianLeadSec": 10.891739506740123,
       "horizonSec": 15,
-      "samples": 6459
+      "samples": 6719
     },
     "features": [
       "log2(rtt / baseline)",

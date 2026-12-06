@@ -373,7 +373,7 @@ export class WebPulse {
       }
     }
     const value = await impl.local();
-    this.log('compute', `Computed ${label} on-device (${level})`);
+    this.log('compute', preferLocal ? `Computed ${label} on the phone (${level === 'offline' ? 'offline' : 'network at risk'})` : `Server didn't answer: computed ${label} on the phone`);
     return { value, where: 'local' };
   }
 

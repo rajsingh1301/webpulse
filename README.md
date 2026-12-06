@@ -12,14 +12,14 @@ Same scripted rider, same emulated network, three builds of the app, run automat
 | Across 5 scenarios | Standard app | Offline-first | **WebPulse** |
 |---|---:|---:|---:|
 | Orders completed | 32 | 38.5 | **40** |
-| Errors shown to the rider | 1.5 | 6.5 | **0** |
-| Time stuck on spinners | 143.2 s | 59.4 s | **27.7 s** |
-| Uploaded over the link | 10,109 KB | 11,920 KB | **7,248 KB** |
+| Errors shown to the rider | 2 | 7 | **0** |
+| Time stuck on spinners | 138.1 s | 63.0 s | **23.6 s** |
+| Data over the link (up + down) | 12,054 KB | 14,276 KB | **7,528 KB** |
 | Lost actions / duplicate payments | 0 / 0 | 0 / 0 | **0 / 0** |
 
-* **Warning before the drop:** 16.2 s in the metro tunnel, 12.1 s when leaving Wi-Fi.
-* **Dead-Zone Memory:** on a daily commute whose tunnel gives ~3 s of warning, WebPulse had no warning on day 1 and warned **27.8 s ahead from day 2**.
-* **Predictor on held-out scenarios:** 82% of warnings were followed by a real drop; 54% of drops got ≥3 s of warning (the misses are drops with little or no fade, like a lift door or a sudden cut, which Dead-Zone Memory covers from the second visit).
+* **Warning before the drop (average of runs):** 14.8 s in the metro tunnel, 11.4 s when leaving Wi-Fi.
+* **Dead-Zone Memory:** on a daily commute whose tunnel gives ~3 s of warning, WebPulse warned 1.0 s ahead on day 1 and **27.8 s ahead from day 2**.
+* **Predictor on held-out scenarios:** 84% of warnings were followed by a real drop; 56% of drops got ≥3 s of warning (the misses are drops with little or no fade, like a lift door or a sudden cut, which Dead-Zone Memory covers from the second visit).
 
 Full per-scenario tables: [bench/results/latest.md](bench/results/latest.md) · live: `/results` page.
 
