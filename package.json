@@ -1,0 +1,26 @@
+{
+  "name": "webpulse",
+  "version": "1.0.0",
+  "description": "Predictive network-aware web apps: forecast connectivity drops seconds before they happen and act before the user feels them.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "start": "node server/index.ts",
+    "dev": "node scripts/build.ts && node server/index.ts",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.sw.json",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "train": "node bench/train.ts",
+    "bench": "node bench/run.ts",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.3",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "typescript": "6.0.3"
+  }
+}
