@@ -1,5 +1,5 @@
 import { FeatureTracker, TIMEOUT_RTT } from './features.ts';
-import { trendRisk } from './model.ts';
+import { trendRisk, type ModelWeights } from './model.ts';
 import type { DeadZoneMemory } from './deadzones.ts';
 import type { Forecast, GeoFix, Level, NetSample } from './types.ts';
 
@@ -15,6 +15,8 @@ export interface ForecasterOptions {
   /** 'reactive' ignores risk and only reports offline after failures. */
   predictive: boolean;
   memory?: DeadZoneMemory | null;
+  /** override the trained model (used by the trainer and tests) */
+  weights?: ModelWeights;
 }
 
 /**
@@ -61,7 +63,7 @@ export class Forecaster {
     let memEta: number | null = null;
 
     if (this.opts.predictive) {
-      tRisk = trendRisk(f);
+      tRisk = trendRisk(f, this.opts.weights);
       const fix = this.lastFix;
       if (fix && this.opts.memory && now - fix.t < 10_000) {
         const hit = this.opts.memory.predict(fix);

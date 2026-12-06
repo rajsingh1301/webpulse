@@ -29,9 +29,10 @@ export async function runAutopilot(app: RiderApp, deadline: number, shouldStop: 
       await app.backToList();
       continue;
     }
-    await think(1200);
+    await think(1000);
     if (!(await attempt(() => app.pickUp(o.id)))) continue;
-    await think(1500);
+    // Riding from the restaurant to the customer.
+    await think(3500);
     if (!(await attempt(() => app.deliver(o.id)))) continue;
     if (app.needsPayment(o.id)) {
       await think(1000);
@@ -42,6 +43,6 @@ export async function runAutopilot(app: RiderApp, deadline: number, shouldStop: 
     void app.track('order_completed', o.id);
     await think(800);
     await app.backToList();
-    await think(600);
+    await think(1500);
   }
 }

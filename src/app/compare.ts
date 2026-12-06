@@ -1,5 +1,6 @@
 import { outages, SCENARIOS, stateAt, type Scenario } from '../shared/scenarios.ts';
 import type { Truth } from '../shared/types.ts';
+import { leadTimeSec } from '../shared/metrics.ts';
 import type { Transition } from '../sdk/index.ts';
 import { fmtMs, h, mount, sleep, svg } from './dom.ts';
 import type { Metrics } from './rider.ts';
@@ -138,8 +139,8 @@ function leadTime(c: Column): number | null {
   const firstOutage = outages(scenario)[0];
   if (!firstOutage) return null;
   const dropAt = startAt + firstOutage.start * 1000;
-  const warn = c.snap.transitions.find((t) => t.from === 'green' && (t.to === 'amber' || t.to === 'red') && t.t <= dropAt && t.t >= dropAt - 40_000);
-  return warn ? (dropAt - warn.t) / 1000 : 0;
+  if (Date.now() < dropAt) return null;
+  return leadTimeSec(c.snap.transitions, dropAt);
 }
 
 function drawBoards(): void {

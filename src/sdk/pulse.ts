@@ -119,7 +119,7 @@ export class WebPulse {
     this.cache = new ResponseCache(`webpulse:${this.opts.namespace}`);
     this.outbox = new Outbox(createStore<OutboxItem>(`webpulse:${this.opts.namespace}`, 'outbox'), (it) => this.transmit(it), {
       onSynced: (it, ms) => {
-        this.log('sync', `Synced "${it.label}" (${ms} ms)`);
+        if (it.priority !== 'background') this.log('sync', `Synced "${it.label}" (${ms} ms)`);
         this.waiters.get(it.id)?.resolve();
         this.waiters.delete(it.id);
       },
