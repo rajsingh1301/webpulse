@@ -104,7 +104,10 @@ export class Forecaster {
       if (risk >= this.amber) {
         const candidates: number[] = [];
         if (tRisk >= this.amber * 0.8) {
-          candidates.push(f.slope > 20 ? clamp((TIMEOUT_RTT - f.rttFast) / f.slope, 1, 30) : 10);
+          // The model predicts a drop within its 15 s horizon, so a trend ETA never exceeds that,
+          // and once risk is past the red threshold the drop is only seconds away.
+          const maxEta = tRisk >= this.red ? 8 : 15;
+          candidates.push(f.slope > 20 ? clamp((TIMEOUT_RTT - f.rttFast) / f.slope, 1, maxEta) : Math.min(10, maxEta));
         }
         if (memEta !== null && mRisk >= this.amber * 0.8) candidates.push(Math.max(1, memEta));
         etaSec = candidates.length ? Math.round(Math.min(...candidates)) : 10;

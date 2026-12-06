@@ -1,4 +1,4 @@
-import type { HistoryPoint, PulseState, WebPulse } from '../sdk/index.ts';
+import type { HistoryPoint, LedgerEntry, PulseState, WebPulse } from '../sdk/index.ts';
 import { fmtKb, h, svg } from './dom.ts';
 
 export const LEVEL_TEXT = {
@@ -8,9 +8,29 @@ export const LEVEL_TEXT = {
   offline: 'Offline',
 } as const;
 
+const LEVEL_HELP = {
+  green: 'The network looks normal. Everything runs at full quality.',
+  amber: 'The signal is fading. WebPulse is saving data and screens before the drop.',
+  red: 'The drop is seconds away. Screens open from saved copies; only critical data is sent.',
+  offline: 'No network. Work is saved on the phone and will sync automatically.',
+} as const;
+
+const KIND_ICON: Record<LedgerEntry['kind'], string> = {
+  level: '📡',
+  flush: '⚡',
+  prefetch: '📥',
+  compress: '🗜',
+  media: '🖼',
+  queue: '⏸',
+  sync: '🔄',
+  compute: '🧮',
+  memory: '📍',
+  cache: '💾',
+};
+
 /** Live "network weather" panel for a WebPulse instance. */
 export function createHud(pulse: WebPulse, opts: { compact?: boolean } = {}): HTMLElement {
-  const root = h('section', { class: `hud${opts.compact ? ' hud-compact' : ''}`, 'aria-label': 'WebPulse network forecast' });
+  const root = h('section', { class: `hud${opts.compact ? ' hud-compact' : ''}`, 'aria-label': 'WebPulse network forecast', 'aria-live': 'polite' });
   let queued = false;
   const render = () => {
     queued = false;
@@ -34,34 +54,45 @@ function draw(root: HTMLElement, s: PulseState, compact: boolean): void {
     { class: 'hud-head' },
     h('span', { class: `chip chip-${s.level}` }, h('i', { class: 'dot' }), LEVEL_TEXT[s.level]),
     predictive
-      ? h('span', { class: 'hud-risk' }, h('b', {}, `${risk}%`), s.level === 'green' ? ' drop risk · low' : ' drop risk')
-      : h('span', { class: 'hud-risk muted' }, 'reactive: no forecast'),
-    f?.etaSec ? h('span', { class: 'hud-eta' }, `~${f.etaSec}s to drop`) : null,
+      ? h('span', { class: 'hud-risk', title: 'Probability that the connection drops in the next 15 seconds' }, h('b', {}, `${risk}%`), ' chance of a drop')
+      : h('span', { class: 'hud-risk muted' }, 'no forecast (reacts after failures)'),
+    f?.etaSec ? h('span', { class: 'hud-eta' }, `in ~${f.etaSec}s`) : null,
   );
-  const reason = predictive && f && f.reasons.length && s.level !== 'green' ? h('div', { class: 'hud-reason' }, f.reasons.slice(0, 2).join(' · ')) : null;
+  const help = h('div', { class: 'hud-help' }, predictive ? LEVEL_HELP[s.level] : s.level === 'offline' ? LEVEL_HELP.offline : 'Offline-first app: it only notices a problem after requests fail.');
+  const reason = predictive && f && f.reasons.length && s.level !== 'green' ? h('div', { class: 'hud-reason' }, 'Why: ', f.reasons.slice(0, 2).join(' · ')) : null;
+  const sync = s.sync[0];
   const stats = h(
     'div',
     { class: 'hud-stats' },
-    stat('Queued writes', String(s.outbox.size)),
-    stat('Saved screens', String(s.cacheEntries)),
-    stat('Data saved', fmtKb(s.bytesSaved)),
-    stat('Dead zones', String(s.deadZones)),
+    stat('Waiting to sync', String(s.outbox.size), 'Changes saved on the phone, sent when the network allows'),
+    stat('Saved screens', String(s.cacheEntries), 'Screens and images available without network'),
+    stat('Data saved', fmtKb(s.bytesSaved), 'Bytes not sent thanks to compression and smaller photos'),
+    sync ? stat('Order refresh', sync.everyMs === null ? 'paused' : `${Math.round(sync.everyMs / 1000)}s`, 'How often new orders are checked right now') : stat('Dead zones', String(s.deadZones), 'Places where the network died before'),
   );
   const ledger = h(
     'ol',
-    { class: 'hud-ledger' },
-    s.ledger.slice(0, compact ? 4 : 9).map((e) => h('li', { class: `lg lg-${e.kind}` }, h('time', {}, ago(e.t)), e.text)),
+    { class: 'hud-ledger', 'aria-label': 'What WebPulse did' },
+    s.ledger.slice(0, compact ? 4 : 9).map((e) => h('li', { class: `lg lg-${e.kind}` }, h('span', { class: 'lg-icon', 'aria-hidden': 'true' }, KIND_ICON[e.kind]), h('span', { class: 'lg-text' }, e.text), h('time', {}, ago(e.t)))),
   );
-  root.replaceChildren(head, reason ?? '', chart(s.history, predictive), stats, ledger);
+  root.replaceChildren(
+    head,
+    compact ? '' : help,
+    reason ?? '',
+    h('div', { class: 'hud-label' }, h('span', {}, 'Latency, last minute'), predictive ? h('span', { class: 'legend' }, h('i', { class: 'lg-rtt' }), 'latency ', h('i', { class: 'lg-risk' }), 'drop risk') : ''),
+    chart(s.history, predictive),
+    stats,
+    h('div', { class: 'hud-label' }, h('span', {}, compact ? 'Latest actions' : 'What it did, and why')),
+    ledger,
+  );
 }
 
-function stat(label: string, value: string): HTMLElement {
-  return h('div', { class: 'stat' }, h('b', {}, value), h('span', {}, label));
+function stat(label: string, value: string, title: string): HTMLElement {
+  return h('div', { class: 'stat', title }, h('b', {}, value), h('span', {}, label));
 }
 
 function ago(t: number): string {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m`;
+  return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)}m ago`;
 }
 
 const W = 320;

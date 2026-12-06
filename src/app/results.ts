@@ -52,6 +52,7 @@ function render(r: BenchResults): void {
       'div',
       { class: 'results' },
       h('header', { class: 'topbar' }, h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo' }), 'WebPulse'), h('span', { class: 'muted' }, 'Benchmark results'), h('nav', {}, h('a', { href: '/compare' }, 'Live comparison'), h('a', { href: '/app' }, 'Rider app'))),
+      h('p', { class: 'lede' }, 'How to read this: each bar is one version of the same app doing the same deliveries on the same network. Red = standard app, amber = offline-first app, green = WebPulse. Shorter is better except for orders completed.'),
       h('p', { class: 'lede' }, `Automated runs of the same rider script in three versions of the app, under ${r.scenarios.length} emulated network scenarios. Generated ${new Date(r.generatedAt).toLocaleString()} · ${r.environment}.`),
       h(
         'div',
@@ -61,7 +62,7 @@ function render(r: BenchResults): void {
         hero('Orders completed', String(sum(r, 'baseline', 'ordersCompleted')), String(sum(r, 'predictive', 'ordersCompleted')), 'same rider script, same time'),
         lostB + dupB > 0
           ? hero('Lost or double-charged', String(lostB + dupB), String(lostP + dupP), 'writes lost or applied twice')
-          : hero('Uploaded on the link', fmtKb(sum(r, 'baseline', 'bytesUp')), fmtKb(sum(r, 'predictive', 'bytesUp')), 'photos shrink only when a drop is near'),
+          : hero('Data over the network', fmtKb(sum(r, 'baseline', 'bytesUp') + sum(r, 'baseline', 'bytesDown')), fmtKb(sum(r, 'predictive', 'bytesUp') + sum(r, 'predictive', 'bytesDown')), 'up + down; lighter only when a drop is near'),
       ),
       r.scenarios.map((s) =>
         h(

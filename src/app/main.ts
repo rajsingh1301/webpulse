@@ -120,6 +120,7 @@ function snapshot() {
     risk: st?.forecast?.risk ?? null,
     eta: st?.forecast?.etaSec ?? null,
     outbox: st?.outbox.size ?? 0,
+    doing: st?.ledger[0] ? { text: st.ledger[0].text, kind: st.ledger[0].kind, t: st.ledger[0].t } : null,
     transitions: pulse?.transitions ?? [],
     finished,
   };
@@ -160,8 +161,8 @@ function labPanel(): HTMLElement {
   return h(
     'section',
     { class: 'lab' },
-    h('h3', {}, 'Network Lab'),
-    h('p', { class: 'muted' }, 'Replay a real-world network pattern on this app only.'),
+    h('h3', {}, '🧪 Network Lab'),
+    h('p', { class: 'muted' }, 'Make the network bad for this app only. Pick a real-life situation (80 s each), or cut the network yourself.'),
     h('div', { class: 'lab-buttons' }, SCENARIOS.map((s) => h('button', { class: 'btn small', title: s.description, onclick: () => void start(s.id) }, s.name))),
     h(
       'div',
@@ -193,7 +194,19 @@ if (embed) {
       'div',
       { class: 'solo' },
       h('div', { class: 'phone' }, appRoot),
-      h('aside', { class: 'side' }, h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo' }), 'WebPulse'), pulse ? createHud(pulse) : h('p', { class: 'muted' }, 'Standard mode: no WebPulse.'), labPanel()),
+      h(
+        'aside',
+        { class: 'side' },
+        h('div', { class: 'side-top' }, h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo' }), 'WebPulse'), h('a', { class: 'btn small', href: '/compare' }, 'Side-by-side comparison →')),
+        h(
+          'div',
+          { class: 'intro' },
+          h('b', {}, mode === 'baseline' ? 'This is a standard app, without WebPulse.' : mode === 'reactive' ? 'This app saves work offline but does not predict.' : 'A delivery rider’s app, running WebPulse.'),
+          h('p', {}, 'Tap an order on the phone to use it. Then use the Network Lab below to make the network bad, and watch the panel: it shows what the network is about to do and what WebPulse does about it.'),
+        ),
+        pulse ? createHud(pulse) : h('p', { class: 'muted' }, 'Standard mode: no forecast, no offline support.'),
+        labPanel(),
+      ),
     ),
   );
 }
