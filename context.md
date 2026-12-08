@@ -142,7 +142,7 @@ All 80 s: **Metro tunnel** (15 s fade, 20 s outage), **Rural 4G** (one fading dr
 * **Benchmark noise is large with 2 runs** (the same code gave 5.8 s and 2.1 s on Lift; Crowded market's warning ranged 0–35 s). Don't claim small differences; use an A/B with more runs (`BENCH_SCENARIOS`, `BENCH_RUNS=3`, `BENCH_APP_PARAMS`).
 * **Recorded traces:** latency and drops are measured on the phone; bandwidth is estimated from latency (the scenario's `recorded` field says so). Never commit made-up recordings: `src/shared/recorded.ts` must only contain real imports.
 * **Before a run** the link is put into the scenario's starting state (`/lab/start` with a 1-hour delay) so the app learns the real baseline; otherwise the jump from localhost to emulated latency looks like a degradation.
-* **Commits:** local commits only, authored as `Mayank Raj <rajsingh1301@users.noreply.github.com>`, **no "Co-Authored-By: Claude" lines** (owner's request). The owner pushes to GitHub himself.
+* **Commits:** commit on `main` as `Mayank Raj <rajsingh1301@users.noreply.github.com>` (author and committer), **no "Co-Authored-By: Claude" lines** (owner's request). **After every change, once `npm run check` passes, commit and push to GitHub** (owner's request, 8 Dec 2026).
 * **Deletion:** only inside this project folder. Never touch other projects in `~/developer`.
 * **UI copy:** plain words, sentence case, buttons say exactly what happens, errors say what went wrong and what to do.
 
@@ -158,13 +158,12 @@ All 80 s: **Metro tunnel** (15 s fade, 20 s outage), **Rural 4G** (one fading dr
 Done: SDK, demo app (3 modes), server + emulator, Compare/Results/landing pages, model training, benchmark, 37 tests, keepReady, phone recorder + trace import, UI redesign (Dec 2026), README, ARCHITECTURE, SUBMISSION text, DEMO_SCRIPT, PPT (`docs/WebPulse-SNH26.pptx`), usability pass (guided flow, validated forms, loading/error/empty states, mobile).
 
 Left for the owner:
-1. `git push` (2 commits were waiting at the time of writing; check `git status`).
-2. Record the demo video following `docs/DEMO_SCRIPT.md` (≤ 5 min).
-3. Upload the PPT to Google Drive ("anyone with the link") and fill the form using `docs/SUBMISSION.md`.
-4. Fill the "Development tools" line in `docs/SUBMISSION.md` honestly (AI coding assistant used) as the rules require.
-5. Be ready to explain: the 6 features, why logistic regression, how Dead-Zone Memory works, why idempotency keys, how the emulator works, why keepReady runs in both modes.
-6. Record a real network on the phone (`/record`: metro ride, lift), import it with `npm run import-trace`, then `npm run train` (tests the model on it) and mention it in the PPT.
-7. Record a 15 s real-phone clip for the video: airplane mode mid-delivery, the app keeps working, syncs on return.
-8. Retake `docs/screenshots/` and the PPT slides: the UI was redesigned. Add Motion (UI animation library) to the disclosed tools in `docs/SUBMISSION.md`.
+1. Record the demo video following `docs/DEMO_SCRIPT.md` (≤ 5 min).
+2. Upload the PPT to Google Drive ("anyone with the link") and fill the form using `docs/SUBMISSION.md`.
+3. Fill the "Development tools" line in `docs/SUBMISSION.md` honestly (AI coding assistant used) as the rules require.
+4. Be ready to explain: the 6 features, why logistic regression, how Dead-Zone Memory works, why idempotency keys, how the emulator works, why keepReady runs in both modes.
+5. Record a real network on the phone (`/record`: metro ride, lift), import it with `npm run import-trace`, then `npm run train` (tests the model on it) and mention it in the PPT.
+6. Record a 15 s real-phone clip for the video: airplane mode mid-delivery, the app keeps working, syncs on return.
+7. Retake `docs/screenshots/` and the PPT slides: the UI was redesigned. Add Motion (UI animation library) to the disclosed tools in `docs/SUBMISSION.md`.
 
 If code changes: run `npm run check`; if prediction logic changes, `npm run train` then `npm run bench`, then update README numbers (section "Results"), this file (section 7), the landing page numbers (`public/index.html` cards + hero stats, `WARN_LEAD_SEC` in `src/app/landing.ts`) and the PPT. The Results page updates itself.
