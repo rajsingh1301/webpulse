@@ -167,6 +167,6 @@ Left for the owner:
 4. Be ready to explain: the 6 features, why logistic regression, how Dead-Zone Memory works, why idempotency keys, how the emulator works, why keepReady runs in both modes.
 5. Record a real network on the phone (`/record`: metro ride, lift), import it with `npm run import-trace`, then `npm run train` (tests the model on it) and mention it in the PPT.
 6. Record a 15 s real-phone clip for the video: airplane mode mid-delivery, the app keeps working, syncs on return.
-7. Retake `docs/screenshots/` and the PPT slides: the UI was redesigned. Add Motion (UI animation library) to the disclosed tools in `docs/SUBMISSION.md`.
+7. Add Motion (UI animation library) to the disclosed tools in `docs/SUBMISSION.md`. (Screenshots and the PPT were redone on 8 Dec 2026: `docs/WebPulse-SNH26.pptx` follows the official SNH PPT format, 9 slides with speaker notes.)
 
 If code changes: run `npm run check`; if prediction logic changes, `npm run train` then `npm run bench`, then update README numbers (section "Results"), this file (section 7), the landing page numbers (`public/index.html` cards + hero stats, `WARN_LEAD_SEC` in `src/app/landing.ts`) and the PPT. The Results page updates itself.
