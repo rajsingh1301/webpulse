@@ -71,3 +71,24 @@ test('goes offline, queues writes, serves cache, and drains on recovery', async 
   assert.equal(p.getState().outbox.size, 0);
   p.stop();
 });
+
+test('keepReady saves items while healthy, so they open offline with no warning', async () => {
+  const s = 'sdk-ready';
+  const p = make(s);
+  await p.start();
+  const order = `${base}/api/orders/ORD-1043`;
+  const map = `${base}/api/orders/ORD-1043/map?q=lite`;
+  p.keepReady(() => [order, { url: map, as: 'blob' }], { everyMs: 60_000 });
+  assert.ok(await until(() => p.getState().cacheEntries >= 2, 8_000), 'saved both items while healthy');
+  assert.ok(p.getState().ledger.some((e) => e.text.startsWith('Kept 2 next screens ready offline')));
+
+  // Sudden drop with no warning: the network is simply gone.
+  await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: s, state: { rtt: 50, kbps: 0, loss: 1, down: true } }) });
+  assert.ok(await until(() => p.level === 'offline', 12_000), 'detects offline');
+  const r = await p.get(order);
+  assert.equal(r.source, 'cache');
+  const b = await p.getBlob(map);
+  assert.equal(b.source, 'cache');
+  p.stop();
+  await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: s, state: null }) });
+});

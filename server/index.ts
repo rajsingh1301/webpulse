@@ -159,9 +159,22 @@ const PAGES: Record<string, string> = {
   '/app': 'public/app.html',
   '/compare': 'public/compare.html',
   '/results': 'public/results.html',
+  '/record': 'public/record.html',
 };
 
 async function serveStatic(url: URL, res: ServerResponse): Promise<boolean> {
+  // The Results page loads its data as a script so it can render before its first paint (no loading flash).
+  if (url.pathname === '/bench-results/latest.js') {
+    let json = 'null';
+    try {
+      json = JSON.stringify(JSON.parse(await readFile(join(ROOT, 'bench/results/latest.json'), 'utf8')));
+    } catch {
+      json = 'null';
+    }
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(`window.__BENCH__ = ${json};\n`);
+    return true;
+  }
   let rel: string | undefined = PAGES[url.pathname];
   if (!rel && url.pathname === '/sw.js') rel = 'dist/sw.js';
   if (!rel && url.pathname.startsWith('/dist/')) rel = url.pathname.slice(1);

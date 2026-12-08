@@ -3,6 +3,9 @@ import { fmtMs, h, mount, rupees } from './dom.ts';
 import { capturePhoto } from './photo.ts';
 import type { EarningsSummary, OrderDetail, OrderStatus, OrderSummary } from '../shared/types.ts';
 
+/** Waits shorter than this show no spinner or skeleton. */
+const BUSY_DELAY_MS = 250;
+
 export interface Metrics {
   mode: string;
   /** distinct user actions (writes) the rider performed */
@@ -60,6 +63,8 @@ export class RiderApp {
   private api: Api;
   private opts: RiderOptions;
   private busy: string | null = null;
+  /** when the current wait started; indicators appear only if it lasts (no flash on fast loads) */
+  private busySince = 0;
   private toasts: Toast[] = [];
   private toastSeq = 0;
   private pending = new Map<string, number>();
@@ -236,15 +241,14 @@ export class RiderApp {
 
   private async read(label: string, fn: () => Promise<void>): Promise<boolean> {
     const t0 = performance.now();
-    this.busy = label;
-    this.render();
+    this.setBusy(label);
     try {
       await fn();
       return true;
     } catch (e) {
       this.metrics.screenFailures += 1;
       this.metrics.errorsShown += 1;
-      this.toast(`${(e as Error).message || 'Could not load'}. Tap “Try again” when you have signal.`, 'error');
+      this.toast(`${(e as Error).message || 'Could not load'}. Try again when you have signal.`, 'error');
       return false;
     } finally {
       this.metrics.blockedMs += performance.now() - t0;
@@ -261,8 +265,7 @@ export class RiderApp {
     }
     const t0 = performance.now();
     const at = Date.now();
-    this.busy = label;
-    this.render();
+    this.setBusy(label);
     try {
       const r = await fn();
       this.metrics.succeeded += 1;
@@ -279,13 +282,26 @@ export class RiderApp {
       return true;
     } catch (e) {
       this.metrics.errorsShown += 1;
-      this.toast(`${label} didn’t go through (${((e as Error).message || 'network error').toLowerCase()}). Check your signal and tap the button again.`, 'error');
+      this.toast(`${label} failed: ${((e as Error).message || 'network error').toLowerCase()}. Tap the button again.`, 'error');
       return false;
     } finally {
       this.metrics.blockedMs += performance.now() - t0;
       this.busy = null;
       this.render();
     }
+  }
+
+  /** Show a wait. Spinners and skeletons only appear after BUSY_DELAY_MS, so fast loads never flash them. */
+  private setBusy(label: string): void {
+    this.busy = label;
+    this.busySince = performance.now();
+    this.render();
+    setTimeout(() => this.render(), BUSY_DELAY_MS);
+  }
+
+  /** True while a wait is still too short to show an indicator for. */
+  private waitIsQuiet(): boolean {
+    return performance.now() - this.busySince < BUSY_DELAY_MS;
   }
 
   private setLocalStatus(id: string, status: OrderStatus): void {
@@ -343,11 +359,11 @@ export class RiderApp {
           'header',
           { class: 'rider-top' },
           v.name === 'order' ? h('button', { class: 'back', onclick: () => void this.backToList(), 'aria-label': 'Back to all orders' }, '‹') : h('span', { class: 'avatar', 'aria-hidden': 'true' }, 'R'),
-          h('div', { class: 'who' }, h('b', {}, v.name === 'order' ? v.id : 'Ravi Kumar'), h('small', {}, v.name === 'order' ? 'Order details' : 'Delivery partner · Shift 2')),
+          h('div', { class: 'who' }, h('b', {}, v.name === 'order' ? v.id : 'Ravi Kumar'), h('small', {}, v.name === 'order' ? 'Order' : 'Shift 2')),
           this.opts.netBadge?.() ?? '',
         ),
         h('main', { class: 'rider-body' }, screen),
-        this.busy ? h('div', { class: 'busy', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), `${this.busy}…`) : '',
+        this.busy && !this.waitIsQuiet() ? h('div', { class: 'busy', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), `${this.busy}…`) : '',
         h('div', { class: 'toasts', 'aria-live': 'polite' }, this.toasts.map((t) => h('div', { class: `toast toast-${t.kind}`, role: t.kind === 'error' ? 'alert' : 'status' }, t.text))),
       ),
     );
@@ -359,32 +375,28 @@ export class RiderApp {
     const next = this.orders.find((o) => o.status !== 'delivered' || this.needsPayment(o.id));
     let body: HTMLElement | HTMLElement[];
     if (this.orders.length === 0 && (this.loadingList || this.busy)) {
-      body = h('div', { class: 'list-loading', role: 'status' }, h('p', {}, 'Loading your orders…'), h('div', { class: 'skeleton' }, h('div', {}), h('div', {}), h('div', {})));
+      body = this.waitIsQuiet()
+        ? h('div', { class: 'list-loading', role: 'status', 'aria-label': 'Loading your orders' })
+        : h('div', { class: 'list-loading', role: 'status' }, h('p', {}, 'Loading your orders…'), h('div', { class: 'skeleton' }, h('div', {}), h('div', {}), h('div', {})));
     } else if (this.orders.length === 0 && this.listError) {
       body = h(
         'div',
         { class: 'state-card' },
-        h('div', { class: 'big', 'aria-hidden': 'true' }, '📡'),
-        h('b', {}, 'Couldn’t load your orders'),
-        h('p', {}, `${this.listError}. Move to a spot with signal, then try again.`),
+        h('b', {}, 'Couldn’t load orders'),
+        h('p', {}, `${this.listError}. Try again where you have signal.`),
         h('button', { class: 'btn dark', onclick: () => void this.loadOrders() }, 'Try again'),
       );
     } else if (this.orders.length === 0) {
       body = h(
         'div',
         { class: 'state-card' },
-        h('div', { class: 'big', 'aria-hidden': 'true' }, '🛵'),
-        h('b', {}, 'No orders assigned yet'),
-        h('p', {}, 'New orders appear here automatically. You can also check now.'),
-        h('button', { class: 'btn dark', onclick: () => void this.loadOrders() }, 'Check for orders'),
+        h('b', {}, 'No orders yet'),
+        h('p', {}, 'New orders show up here on their own.'),
+        h('button', { class: 'btn dark', onclick: () => void this.loadOrders() }, 'Check now'),
       );
     } else {
-      body = [
-        next
-          ? h('p', { class: 'hint' }, done === 0 ? 'Tap the highlighted order to start your first delivery.' : 'Next up is highlighted. Tap it to continue.')
-          : h('p', { class: 'hint done-hint' }, 'All deliveries done for this shift. Nice work!'),
-        h('ul', { class: 'orders' }, this.orders.map((o) => this.orderCard(o, o === next))),
-      ];
+      const list = h('ul', { class: 'orders' }, this.orders.map((o) => this.orderCard(o, o === next)));
+      body = next ? list : [h('p', { class: 'hint done-hint' }, 'All orders delivered.'), list];
     }
     return h(
       'div',
@@ -393,8 +405,8 @@ export class RiderApp {
         'div',
         { class: 'earn' },
         h('div', {}, h('small', {}, 'Earned today'), h('b', {}, rupees(s?.earnings ?? 0))),
-        h('div', {}, h('small', {}, 'Completed'), h('b', {}, `${done} of ${this.orders.length}`)),
-        this.summary?.where === 'local' ? h('span', { class: 'tag' }, 'Worked out on this phone') : '',
+        h('div', {}, h('small', {}, 'Delivered'), h('b', {}, this.orders.length ? `${done} of ${this.orders.length}` : '–')),
+        this.summary?.where === 'local' ? h('span', { class: 'tag', title: 'Worked out on this phone' }, 'Offline estimate') : '',
       ),
       this.syncLine(),
       body,
@@ -413,7 +425,7 @@ export class RiderApp {
         isNext ? h('span', { class: 'next-tag' }, 'Next up') : '',
         h('div', { class: 'order-main' }, h('b', {}, o.customer), h('small', {}, `${o.area}, ${o.id}`)),
         h('div', { class: 'order-side' }, h('b', {}, rupees(o.amount)), h('span', { class: `pill pill-${o.status}` }, label)),
-        pend ? h('span', { class: 'sync pending' }, `${pend} change${pend > 1 ? 's' : ''} saved on this phone, syncing when possible`) : '',
+        pend ? h('span', { class: 'sync pending' }, `${pend} change${pend > 1 ? 's' : ''} waiting to sync`) : '',
       ),
     );
   }
@@ -423,33 +435,35 @@ export class RiderApp {
       return h(
         'div',
         { class: 'state-card' },
-        h('div', { class: 'big', 'aria-hidden': 'true' }, '📡'),
         h('b', {}, 'Couldn’t open this order'),
-        h('p', {}, `${v.error}. It wasn’t saved on this phone before the signal dropped. Try again when you have signal.`),
+        h('p', {}, `${v.error}. It wasn’t saved before the signal dropped.`),
         h('button', { class: 'btn dark', onclick: () => void this.openOrder(v.id) }, 'Try again'),
-        h('button', { class: 'btn ghost', onclick: () => void this.backToList() }, 'Back to all orders'),
+        h('button', { class: 'btn ghost', onclick: () => void this.backToList() }, 'Back to orders'),
       );
     }
     const d = v.detail;
-    if (!d) return h('div', { class: 'list-loading', role: 'status' }, h('p', {}, 'Opening order…'), h('div', { class: 'skeleton' }, h('div', {}), h('div', {}), h('div', {})));
+    if (!d) {
+      return this.waitIsQuiet()
+        ? h('div', { class: 'list-loading', role: 'status', 'aria-label': 'Opening order' })
+        : h('div', { class: 'list-loading', role: 'status' }, h('p', {}, 'Opening order…'), h('div', { class: 'skeleton' }, h('div', {}), h('div', {}), h('div', {})));
+    }
     const pend = this.pending.get(d.id) ?? 0;
     const status = this.statusOf(d.id);
     return h(
       'div',
       { class: 'detail' },
-      v.fromCache ? h('div', { class: 'banner', role: 'status' }, 'No signal. Showing the copy saved on this phone.') : '',
+      v.fromCache ? h('div', { class: 'banner', role: 'status' }, 'Offline. Showing the saved copy.') : '',
       this.stepper(d, status),
-      h('div', { class: 'card' }, h('b', {}, d.customer), h('div', {}, d.address), h('small', {}, `📍 ${d.landmark}`), h('small', {}, `📞 ${d.phone}`)),
+      h('div', { class: 'card' }, h('b', {}, d.customer), h('div', {}, d.address), h('small', {}, d.landmark), h('a', { class: 'tel', href: `tel:${d.phone.replace(/\s/g, '')}` }, d.phone)),
       this.mapCard(v.map),
-      h('div', { class: 'card note' }, h('small', {}, 'Customer’s note'), h('div', {}, d.instructions)),
+      h('div', { class: 'card note' }, h('small', {}, 'Note'), h('div', {}, d.instructions)),
       h(
         'div',
         { class: 'card' },
-        h('small', {}, `${d.items.length} items, ${d.payment === 'cod' ? 'pay on delivery (cash or UPI)' : 'already paid online'}`),
         h('ul', { class: 'items' }, d.items.map((it) => h('li', {}, h('span', {}, `${it.qty} × ${it.name}`), h('span', {}, rupees(it.qty * it.price))))),
-        h('div', { class: 'total' }, h('span', {}, d.payment === 'cod' ? 'To collect' : 'To collect (prepaid)'), h('b', {}, d.payment === 'cod' ? rupees(d.amount) : rupees(0))),
+        h('div', { class: 'total' }, h('span', {}, d.payment === 'cod' ? 'To collect' : 'Paid online'), h('b', {}, d.payment === 'cod' ? rupees(d.amount) : rupees(0))),
       ),
-      pend ? h('div', { class: 'sync-note', role: 'status' }, `${pend} change${pend > 1 ? 's' : ''} saved on this phone. They’ll sync by themselves; you can keep working.`) : '',
+      pend ? h('div', { class: 'sync-note', role: 'status' }, `${pend} change${pend > 1 ? 's' : ''} saved on this phone. They’ll sync on their own.`) : '',
       h('div', { class: 'actions' }, this.actionsFor(d.id, status, d.amount)),
     );
   }
@@ -463,12 +477,12 @@ export class RiderApp {
     if (current > steps.length) current = steps.length;
     const say =
       current === 0
-        ? 'Collect the food from the restaurant, then tap the green button.'
+        ? 'Collect the food, then mark it picked up.'
         : current === 1
-          ? 'At the customer’s door, take a photo of the parcel to mark it delivered.'
+          ? 'At the door, take a photo to mark it delivered.'
           : current === 2
-            ? `Collect ${rupees(d.amount)} by UPI or in cash.`
-            : 'This delivery is complete. Go back for the next order.';
+            ? `Collect ${rupees(d.amount)} by UPI or cash.`
+            : 'Delivery complete.';
     return h(
       'div',
       { class: 'stepper' },
@@ -487,33 +501,33 @@ export class RiderApp {
     const label = this.opts.syncLabel?.();
     if (!label) return '';
     const ago = this.lastRefresh ? Math.round((Date.now() - this.lastRefresh) / 1000) : null;
-    return h('div', { class: 'sync-line' }, h('span', {}, `🔄 ${label}`), ago !== null ? h('small', {}, `updated ${ago}s ago`) : '');
+    return h('div', { class: 'sync-line' }, h('span', {}, label), ago !== null ? h('small', {}, `updated ${ago} s ago`) : '');
   }
 
   private mapCard(m: MapState): HTMLElement {
     if (m.status === 'loading') return h('div', { class: 'card map loading' }, h('div', { class: 'map-ph' }, 'Loading map…'));
-    if (m.status === 'error') return h('div', { class: 'card map' }, h('div', { class: 'map-ph' }, `🗺️ ${m.error}`));
+    if (m.status === 'error') return h('div', { class: 'card map' }, h('div', { class: 'map-ph' }, 'Map not available'));
     const kb = Math.max(1, Math.round((m.bytes ?? 0) / 1024));
     const note = this.opts.mapNote?.({ quality: m.quality ?? 'hd', fromCache: !!m.fromCache }) ?? '';
     return h(
       'div',
       { class: 'card map' },
       h('img', { src: m.url ?? '', alt: 'Route from restaurant to customer' }),
-      h('div', { class: 'map-meta' }, h('span', { class: `q q-${m.quality}` }, m.quality === 'hd' ? 'HD map' : 'Light map'), h('small', {}, `${kb} KB${m.fromCache ? ' · saved copy' : ''}${note ? ` · ${note}` : ''}`)),
+      h('div', { class: 'map-meta' }, h('span', { class: `q q-${m.quality}` }, m.quality === 'hd' ? 'HD map' : 'Light map'), h('small', {}, [`${kb} KB`, m.fromCache ? 'saved copy' : '', note].filter(Boolean).join(', '))),
     );
   }
 
   private actionsFor(id: string, status: OrderStatus, amount: number): HTMLElement[] {
     const busy = this.busy !== null;
-    if (status === 'assigned') return [h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.pickUp(id) }, 'I’ve picked up the food')];
-    if (status === 'picked') return [h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.deliver(id) }, '📷 Take photo and mark delivered')];
+    if (status === 'assigned') return [h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.pickUp(id) }, 'Mark picked up')];
+    if (status === 'picked') return [h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.deliver(id) }, 'Take photo and mark delivered')];
     if (this.needsPayment(id)) {
       return [
-        h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.collect(id, 'upi') }, `Customer paid ${rupees(amount)} by UPI`),
-        h('button', { class: 'btn', disabled: busy, onclick: () => this.openCashForm(id) }, `Collect ${rupees(amount)} in cash`),
+        h('button', { class: 'btn primary', disabled: busy, onclick: () => void this.collect(id, 'upi') }, `Paid ${rupees(amount)} by UPI`),
+        h('button', { class: 'btn', disabled: busy, onclick: () => this.openCashForm(id) }, `Paid ${rupees(amount)} in cash`),
       ];
     }
-    return [h('div', { class: 'done', role: 'status' }, '✓ Order complete'), h('button', { class: 'btn ghost', onclick: () => void this.backToList() }, 'Back to all orders')];
+    return [h('div', { class: 'done', role: 'status' }, 'Order complete'), h('button', { class: 'btn ghost', onclick: () => void this.backToList() }, 'Back to orders')];
   }
 
   // ------------------------------------------------------------------ cash form
@@ -528,7 +542,7 @@ export class RiderApp {
     const input = h('input', { id: `cash-${id}`, type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: String(Math.ceil(due / 100) * 100), 'aria-describedby': `${helpId} ${errId}` }) as HTMLInputElement;
     const error = h('p', { class: 'field-error', id: errId, role: 'alert' });
     const change = h('p', { class: 'field-ok', 'aria-live': 'polite' });
-    const help = h('p', { class: 'field-help', id: helpId }, `Bill: ${rupees(due)}. Enter the full amount the customer gave you.`);
+    const help = h('p', { class: 'field-help', id: helpId }, `Bill ${rupees(due)}`);
     const close = () => {
       this.overlay.replaceChildren();
       this.render();
@@ -537,20 +551,20 @@ export class RiderApp {
       const raw = input.value.trim().replace(/[₹,\s]/g, '');
       let msg = '';
       let value: number | null = null;
-      if (raw === '') msg = showEmpty ? 'Enter the amount the customer gave you, in rupees.' : '';
-      else if (!/^\d+(\.\d{1,2})?$/.test(raw)) msg = 'Use numbers only, for example 500.';
+      if (raw === '') msg = showEmpty ? 'Enter the cash received.' : '';
+      else if (!/^\d+(\.\d{1,2})?$/.test(raw)) msg = 'Numbers only, for example 500.';
       else {
         value = Number(raw);
-        if (value < due) msg = `That’s ${rupees(Math.round((due - value) * 100) / 100)} short of the ${rupees(due)} bill. Collect the full amount first.`;
-        else if (value > due + 2000) msg = `${rupees(value)} looks too high for a ${rupees(due)} bill. Check the notes and enter it again.`;
+        if (value < due) msg = `${rupees(Math.round((due - value) * 100) / 100)} short. Collect the full ${rupees(due)}.`;
+        else if (value > due + 2000) msg = `${rupees(value)} is too high for a ${rupees(due)} bill. Check and enter it again.`;
       }
       error.textContent = msg;
       input.setAttribute('aria-invalid', msg ? 'true' : 'false');
-      change.textContent = !msg && value !== null ? (value > due ? `Give back ${rupees(Math.round((value - due) * 100) / 100)} change.` : 'Exact amount, no change needed.') : '';
+      change.textContent = !msg && value !== null ? (value > due ? `Give back ${rupees(Math.round((value - due) * 100) / 100)} change.` : 'Exact amount.') : '';
       return msg ? null : value;
     };
     input.addEventListener('input', () => check(false));
-    const submit = h('button', { class: 'btn primary', type: 'submit' }, `Record ${rupees(due)} cash payment`);
+    const submit = h('button', { class: 'btn primary', type: 'submit' }, 'Record cash payment');
     const form = h(
       'form',
       { class: 'sheet', 'aria-labelledby': `cash-title-${id}`, novalidate: true },

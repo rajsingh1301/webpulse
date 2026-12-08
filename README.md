@@ -11,13 +11,14 @@ Same scripted rider, same emulated network, three builds of the app, run automat
 
 | Across 5 scenarios | Standard app | Offline-first | **WebPulse** |
 |---|---:|---:|---:|
-| Orders completed | 32 | 38.5 | **40** |
-| Errors shown to the rider | 2 | 7 | **0** |
-| Time stuck on spinners | 138.1 s | 63.0 s | **23.6 s** |
-| Data over the link (up + down) | 12,054 KB | 14,276 KB | **7,528 KB** |
-| Lost actions / duplicate payments | 0 / 0 | 0 / 0 | **0 / 0** |
+| Orders completed | 32 | 39 | **40** |
+| Errors shown to the rider | 2 | 4 | **0** |
+| Time stuck on spinners | 143.8 s | 57.1 s | **26.9 s** |
+| Data over the link (up + down) | 11,722 KB | 14,229 KB | **7,719 KB** |
+| Lost actions / duplicate payments | 0 / 0.5 | 0 / 0 | **0 / 0** |
 
-* **Warning before the drop (average of runs):** 14.8 s in the metro tunnel, 11.4 s when leaving Wi-Fi.
+* **Warning before the drop (average of runs):** 15.8 s in the metro tunnel, 12.1 s when leaving Wi-Fi.
+* **Payments:** in one run the standard app charged a customer twice after a retry; WebPulse and offline-first never did (idempotency keys).
 * **Dead-Zone Memory:** on a daily commute whose tunnel gives ~3 s of warning, WebPulse warned 1.0 s ahead on day 1 and **27.8 s ahead from day 2**.
 * **Predictor on held-out scenarios:** 84% of warnings were followed by a real drop; 56% of drops got ≥3 s of warning (the misses are drops with little or no fade, like a lift door or a sudden cut, which Dead-Zone Memory covers from the second visit).
 
@@ -46,7 +47,7 @@ The people hit hardest are the ones whose work happens on the move: delivery rid
 | 🧠 **Compute placement** | Work that normally runs on the server moves on-device when the network is at risk. |
 | 💾 **Durable outbox** | Writes persist in IndexedDB, survive reloads, and drain by priority when the link returns. |
 
-All of it is a **zero-dependency TypeScript SDK, ~8 KB gzipped**.
+All of it is a **zero-dependency TypeScript SDK, under 9 KB gzipped**.
 
 ## Try it
 
@@ -67,6 +68,22 @@ Then open:
 * **http://localhost:8080/results**: benchmark results and predictor quality.
 
 For the **Dead-Zone Memory** demo, choose *Daily metro commute* on the Compare page and run it two or three times: day 1 gets almost no warning, day 2 onwards gets ~30 s.
+
+### Record a real network on your phone
+
+The built-in situations are emulated. To replay a real one:
+
+1. Start the server, put your phone on the same Wi-Fi, and open `http://<your-computer's-IP>:8080/record` on the phone.
+2. Press **Start recording**, then take a metro ride, a lift or a basement walk with the page open and the screen on. Once a second the page times a tiny request to a public connectivity-check URL; failed checks are kept as drops. Location is optional.
+3. Press **Stop**, then **Download recording**, and copy the file to your computer.
+4. Import it, optionally cutting out the interesting part:
+
+   ```bash
+   npm run import-trace -- ~/Downloads/webpulse-trace-….json --name "Metro, Blue Line" --from 120 --to 200
+   npm run build
+   ```
+
+It then appears as *Recorded: …* on the Compare page and in the Network Lab. `npm run train` also tests the model on it, and `BENCH_SCENARIOS=rec-… npm run bench` benchmarks it. Latency and drops are measured; bandwidth is estimated from latency (the scenario records this). The raw recording is kept in `bench/traces/`.
 
 ## How it maps to the challenge
 
@@ -94,6 +111,9 @@ await pulse.start();
 
 // Tell WebPulse what the user is likely to need next; it is saved when a drop is predicted.
 pulse.onPrefetch(() => ['/api/orders', ...nextOrders.map((o) => `/api/orders/${o.id}`)]);
+
+// Keep the next screen or two saved at all times while healthy, so even a drop with no warning finds them.
+pulse.keepReady(() => nextOrders.slice(0, 2).map((o) => `/api/orders/${o.id}`), { everyMs: 60_000 });
 
 // Level-aware read: network when healthy, cache-first when a drop is imminent, cache when offline.
 const { data, source } = await pulse.get('/api/orders/42');
@@ -180,9 +200,10 @@ test/           unit + integration tests (node:test)
 |---|---|
 | `npm run build` | bundle the app, service worker and SDK with esbuild |
 | `npm start` | start the server on port 8080 (`PORT=3000 npm start` to change) |
-| `npm test` | unit and integration tests (33), including the SDK running against the real server |
+| `npm test` | unit and integration tests, including the SDK running against the real server |
 | `npm run typecheck` | strict TypeScript checks for browser, worker and Node code |
 | `npm run train` | train the risk model and evaluate it on held-out scenarios |
+| `npm run import-trace -- <file> --name "…"` | turn a phone recording from `/record` into a replayable situation |
 | `npm run bench` | end-to-end benchmark (≈25 min for 2 runs; run `npx playwright install chromium` once first) |
 
 ## Tech stack

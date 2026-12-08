@@ -1,6 +1,6 @@
 import { ResponseCache } from './cache.ts';
 import { DeadZoneMemory, type DeadZoneSnapshot } from './deadzones.ts';
-import { Forecaster } from './forecaster.ts';
+import { AMBER, Forecaster } from './forecaster.ts';
 import { Outbox, type OutboxItem, type SendResult } from './outbox.ts';
 import { createStore, kv } from './store.ts';
 import { SyncScheduler, type SyncOptions, type SyncTaskInfo } from './scheduler.ts';
@@ -82,6 +82,8 @@ export class OfflineError extends Error {
 const TIMEOUTS: Record<Level, number> = { green: 8000, amber: 4000, red: 2500, offline: 0 };
 const PROBE_INTERVAL: Record<Level, number> = { green: 2000, amber: 1000, red: 1000, offline: 1000 };
 const COMPRESS_MIN_BYTES = 1024;
+/** keepReady() refreshes are optional: give up quickly rather than hold the link. */
+const READY_TIMEOUT_MS = 3000;
 
 const uid = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -106,6 +108,8 @@ export class WebPulse {
   private ledger: LedgerEntry[] = [];
   private history: HistoryPoint[] = [];
   private prefetchers: Array<() => PrefetchItem[]> = [];
+  private readySets: Array<{ fn: () => PrefetchItem[]; everyMs: number }> = [];
+  private readyBusy = false;
   private scheduler: SyncScheduler;
   private waiters = new Map<string, { resolve: () => void }>();
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -204,6 +208,21 @@ export class WebPulse {
     this.prefetchers.push(fn);
     return () => {
       this.prefetchers = this.prefetchers.filter((f) => f !== fn);
+    };
+  }
+
+  /**
+   * Keep a few URLs saved at all times while the network is healthy, so even a drop that gives
+   * no warning (a lift door, a sudden cut) finds them in the cache. Keep the list short, like the
+   * next screen or two: each item is saved again at most once per `everyMs` (default 60 s).
+   * Works in both modes, because it does not rely on prediction.
+   */
+  keepReady(fn: () => PrefetchItem[], opts: { everyMs?: number } = {}): () => void {
+    const entry = { fn, everyMs: opts.everyMs ?? 60_000 };
+    this.readySets.push(entry);
+    void this.refreshReady();
+    return () => {
+      this.readySets = this.readySets.filter((e) => e !== entry);
     };
   }
 
@@ -401,6 +420,38 @@ export class WebPulse {
     }
     this.observe(rtt, 'probe');
     if (this.outbox.size && this.level !== 'offline') void this.kick();
+    void this.refreshReady();
+  }
+
+  /** Save the keepReady() items that are missing or older than their interval. Healthy link only. */
+  private async refreshReady(): Promise<void> {
+    if (this.readyBusy || !this.running || this.level !== 'green' || !this.readySets.length) return;
+    // Don't add traffic to a link that is already starting to slide: the user's own requests come first.
+    if (this.mode === 'predictive' && (this.state.forecast?.risk ?? 0) >= AMBER / 2) return;
+    this.readyBusy = true;
+    try {
+      const now = Date.now();
+      let missing = 0;
+      const due = this.readySets.flatMap((e) => {
+        let items: PrefetchItem[] = [];
+        try {
+          items = e.fn();
+        } catch {
+          items = [];
+        }
+        return items.filter((it) => {
+          const at = this.cache.savedAt(typeof it === 'string' ? it : it.url);
+          if (at === null) missing++;
+          return at === null || now - at >= e.everyMs;
+        });
+      });
+      if (!due.length) return;
+      const n = await this.prefetch(due, READY_TIMEOUT_MS);
+      const added = Math.min(n, missing);
+      if (added) this.log('prefetch', `Kept ${added} next screen${added > 1 ? 's' : ''} ready offline`);
+    } finally {
+      this.readyBusy = false;
+    }
   }
 
   private lastGoodAt = 0;

@@ -1,3 +1,5 @@
+import { initNav } from './nav.ts';
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | null | undefined | EventListener>;
 
@@ -37,7 +39,26 @@ export function mount(target: Element, node: Node): void {
   target.replaceChildren(node);
 }
 
-export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** The same top bar on every page; `current` is the path of the page being shown. */
+export function topbar(current?: '/compare' | '/app' | '/results'): HTMLElement {
+  const links: Array<[string, string]> = [
+    ['/compare', 'Compare'],
+    ['/app', 'Rider app'],
+    ['/results', 'Results'],
+    ['https://github.com/rajsingh1301/webpulse', 'GitHub'],
+  ];
+  const nav = h('nav', { 'aria-label': 'Main' }, links.map(([href, label]) => h('a', { href, 'aria-current': href === current ? 'page' : null }, label)));
+  initNav(nav);
+  return h(
+    'header',
+    { class: 'topbar' },
+    h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'WebPulse'),
+    nav,
+    h('a', { class: 'btn primary small nav-cta', href: 'https://github.com/rajsingh1301/webpulse#use-the-sdk' }, 'Get started'),
+  );
+}
+
+export const sleep =(ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function fmtMs(ms: number): string {
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;

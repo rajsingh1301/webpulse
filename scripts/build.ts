@@ -8,7 +8,7 @@ await mkdir('dist', { recursive: true });
 const common = { bundle: true, minify: true, sourcemap: true, target: 'es2022', logLevel: 'warning' as const };
 
 await Promise.all([
-  build({ ...common, entryPoints: { app: 'src/app/main.ts', compare: 'src/app/compare.ts', results: 'src/app/results.ts' }, outdir: 'dist', format: 'esm' }),
+  build({ ...common, entryPoints: { app: 'src/app/main.ts', compare: 'src/app/compare.ts', results: 'src/app/results.ts', nav: 'src/app/nav.ts', landing: 'src/app/landing.ts', record: 'src/app/record.ts' }, outdir: 'dist', format: 'iife' }),
   build({ ...common, entryPoints: { app: 'src/app/styles.css' }, outdir: 'dist' }),
   build({ ...common, entryPoints: { sw: 'src/sw/sw.ts' }, outdir: 'dist', format: 'iife' }),
   // The SDK on its own, as a library: this is what an app would ship.

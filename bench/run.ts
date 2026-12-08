@@ -24,6 +24,8 @@ import { markdown } from './report.ts';
 const RUNS = Number(process.env.BENCH_RUNS ?? 1);
 const SCENARIO_IDS = (process.env.BENCH_SCENARIOS ?? 'metro-tunnel,rural-4g,wifi-handoff,elevator,crowded-market').split(',');
 const COMMUTE_DAYS = Number(process.env.BENCH_DAYS ?? 4);
+/** Extra query string for the app pages, for A/B experiments only (e.g. "&ready=0"). */
+const APP_PARAMS = process.env.BENCH_APP_PARAMS ?? '';
 const MODES: BenchMode[] = ['baseline', 'reactive', 'predictive'];
 
 interface Snapshot {
@@ -46,7 +48,7 @@ async function openApp(mode: BenchMode, session: string, page?: Page): Promise<P
     p = await (await browser.newContext({ viewport: { width: 400, height: 800 } })).newPage();
     p.on('pageerror', (e) => console.error(`[${mode}] page error:`, e.message));
   }
-  await p.goto(`${base}/app?embed=1&mode=${mode}&session=${session}`);
+  await p.goto(`${base}/app?embed=1&mode=${mode}&session=${session}${APP_PARAMS}`);
   await p.waitForFunction(() => window.__wp && window.__wp.app.orders.length > 0, null, { timeout: 20_000 });
   return p;
 }

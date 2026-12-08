@@ -7,6 +7,8 @@
  * outage that lasts until the next point.
  */
 
+import { RECORDED } from './recorded.ts';
+
 export interface TracePoint {
   /** seconds from scenario start */
   t: number;
@@ -34,6 +36,8 @@ export interface Scenario {
   duration: number;
   points: TracePoint[];
   route?: RoutePoint[];
+  /** Set for traces recorded on a real phone (see the /record page and `npm run import-trace`). */
+  recorded?: { on: string; probe: string; bandwidth: 'estimated from latency' };
 }
 
 export interface NetState {
@@ -56,7 +60,7 @@ const down = (t: number): TracePoint => ({ t, rtt: 9999, kbps: 0, loss: 1, jitte
 const ROUTE_START = { lat: 28.6139, lon: 77.209 };
 const metersToLon = (m: number, lat: number) => m / (111320 * Math.cos((lat * Math.PI) / 180));
 
-export const SCENARIOS: Scenario[] = [
+const BUILT_IN: Scenario[] = [
   {
     id: 'metro-tunnel',
     name: 'Metro tunnel',
@@ -161,6 +165,9 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
 ];
+
+/** Built-in emulated situations, then any traces recorded on real phones. */
+export const SCENARIOS: Scenario[] = [...BUILT_IN, ...RECORDED];
 
 export function getScenario(id: string): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);

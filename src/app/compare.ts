@@ -2,14 +2,16 @@ import { outages, SCENARIOS, stateAt, type Scenario } from '../shared/scenarios.
 import type { Truth } from '../shared/types.ts';
 import { leadTimeSec } from '../shared/metrics.ts';
 import type { Transition } from '../sdk/index.ts';
-import { fmtMs, h, mount, sleep, svg } from './dom.ts';
+import { smoothPath } from './chart.ts';
+import { firstVisit } from './once.ts';
+import { fmtMs, h, mount, sleep, svg, topbar } from './dom.ts';
 import type { Metrics } from './rider.ts';
 
 type Mode = 'baseline' | 'reactive' | 'predictive';
 const MODES: Array<{ mode: Mode; title: string; sub: string }> = [
-  { mode: 'baseline', title: 'Standard app', sub: 'How most apps work: waits for the server, shows errors' },
-  { mode: 'reactive', title: 'Offline-first app', sub: 'Saves work offline, but only reacts after something fails' },
-  { mode: 'predictive', title: 'WebPulse app', sub: 'Predicts the drop and gets ready before it happens' },
+  { mode: 'baseline', title: 'Standard app', sub: 'Waits for the server' },
+  { mode: 'reactive', title: 'Offline-first app', sub: 'Reacts after a failure' },
+  { mode: 'predictive', title: 'WebPulse app', sub: 'Prepares before the drop' },
 ];
 
 interface Snapshot {
@@ -48,14 +50,15 @@ const root = document.getElementById('root') as HTMLElement;
 const traceBox = h('div', { class: 'trace' });
 const verdict = h('div', { class: 'verdict' });
 const grid = h('div', { class: 'grid3' });
-const runBtn = h('button', { class: 'btn primary big', onclick: () => void runAll() }, '▶ Run this scenario');
+const runBtn = h('button', { class: 'btn primary big', onclick: () => void runAll() }, 'Run');
 const status = h('div', { class: 'run-status', 'aria-live': 'polite' });
 function setStatus(text: string, error = false): void {
   status.textContent = text;
   status.classList.toggle('is-error', error);
 }
 const dayTag = h('span', { class: 'day-tag' });
-const picker = h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Network scenario' });
+const picker = h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Network situation' });
+const scnDesc = h('p', { class: 'scn-desc' });
 // On phones only one app fits: tabs choose which one is shown.
 const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Choose which app to watch' });
 let activeTab = 2;
@@ -81,26 +84,30 @@ function drawPicker(): void {
       h(
         'button',
         { class: `scn${s.id === scenario.id ? ' active' : ''}`, role: 'radio', 'aria-checked': s.id === scenario.id ? 'true' : 'false', disabled: busy(), onclick: () => select(s) },
-        h('b', {}, s.name),
-        h('small', {}, s.description),
+        s.name,
       ),
     ),
   );
-  dayTag.textContent = scenario.route ? `📍 Commute day ${day}: ${day === 1 ? 'WebPulse has never seen this route' : 'WebPulse remembers yesterday’s dead zone'}` : '';
+  scnDesc.textContent = scenario.description;
+  dayTag.textContent = scenario.route ? `Day ${day}: ${day === 1 ? 'first trip on this route' : 'WebPulse remembers the dead zone'}` : '';
 }
 
 function select(s: Scenario): void {
   scenario = s;
   history.replaceState(null, '', `?scenario=${s.id}`);
   drawPicker();
-  drawTrace(null);
+  drawTrace(null, true);
   setupColumns();
 }
 
 // ------------------------------------------------------------------ trace chart
 
-const TW = 1000;
-const TH = 130;
+const TH = 176;
+const PAD = { t: 28, b: 26, l: 80, r: 12 };
+const LAT_MIN = 20;
+const LAT_MAX = 3000;
+const LAT_TICKS = [50, 100, 300, 1000];
+let lastTraceT: number | null = null;
 
 /** What the network is doing at time t, in plain words. */
 function phaseAt(t: number): { label: string; cls: string } {
@@ -113,58 +120,142 @@ function phaseAt(t: number): { label: string; cls: string } {
   return { label: 'Healthy network', cls: 'ph-ok' };
 }
 
+/** Colour band of the line at time t. */
+function levelAt(t: number): 'ok' | 'fade' | 'down' {
+  if (outages(scenario).some((o) => t >= o.start && t < o.end)) return 'down';
+  const st = stateAt(scenario, t);
+  const base = stateAt(scenario, 0);
+  return st.rtt > base.rtt * 2.5 || st.loss >= 0.05 ? 'fade' : 'ok';
+}
+
 function warnTimes(): number[] {
   const p = columns.find((c) => c.mode === 'predictive')?.snap;
   if (!p || !startAt) return [];
   return p.transitions.filter((tr) => tr.from === 'green' && tr.to !== 'green').map((tr) => (tr.t - startAt) / 1000);
 }
 
-function drawTrace(t: number | null): void {
+function text(attrs: Record<string, string | number>, content: string): SVGElement {
+  const el = svg('text', attrs);
+  el.textContent = content;
+  return el;
+}
+
+function drawTrace(t: number | null, reveal = false): void {
+  lastTraceT = t;
   const s = scenario;
-  const x = (sec: number) => (sec / s.duration) * TW;
+  const cs = getComputedStyle(traceBox);
+  const W = Math.max(300, Math.floor(traceBox.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) || 1000);
+  const plotW = W - PAD.l - PAD.r;
+  const plotH = TH - PAD.t - PAD.b;
+  const bottom = PAD.t + plotH;
+  const x = (sec: number) => PAD.l + (sec / s.duration) * plotW;
   const y = (rtt: number) => {
-    const v = Math.log10(Math.min(Math.max(rtt, 20), 3000));
-    return TH - 16 - ((v - Math.log10(20)) / (Math.log10(3000) - Math.log10(20))) * (TH - 34);
+    const v = Math.log10(Math.min(Math.max(rtt, LAT_MIN), LAT_MAX));
+    return bottom - ((v - Math.log10(LAT_MIN)) / (Math.log10(LAT_MAX) - Math.log10(LAT_MIN))) * plotH;
   };
-  const svgRoot = svg('svg', { viewBox: `0 0 ${TW} ${TH}`, class: 'trace-svg', preserveAspectRatio: 'none', role: 'img', 'aria-label': `Network latency during ${s.name}` });
-  for (const o of outages(s)) {
-    svgRoot.append(svg('rect', { x: x(o.start), y: 14, width: Math.max(2, x(o.end) - x(o.start)), height: TH - 30, class: 'outage' }));
-    const label = svg('text', { x: x(o.start) + 4, y: 11, class: 'mark-label down' });
-    label.textContent = 'no network';
-    svgRoot.append(label);
+  const live = t !== null && t >= 0 && t <= s.duration;
+  const tNow = t ?? 0;
+  const root = svg('svg', { viewBox: `0 0 ${W} ${TH}`, width: W, height: TH, class: `trace-svg${reveal ? ' reveal' : ''}`, role: 'img', 'aria-label': `Network latency during ${s.name}` });
+
+  // ---- colour stops along x: green healthy, amber getting worse, red no network
+  const LEVEL_COLOR = { ok: 'var(--ok-fill)', fade: 'var(--warn-fill)', down: 'var(--bad-fill)' } as const;
+  const STEP = 0.5;
+  const lineGrad = svg('linearGradient', { id: 'tr-line', gradientUnits: 'userSpaceOnUse', x1: PAD.l, x2: W - PAD.r, y1: 0, y2: 0 });
+  let prev: string | null = null;
+  for (let sec = 0; sec <= s.duration; sec += STEP) {
+    const lv = levelAt(sec);
+    if (lv === prev) continue;
+    const off = ((x(sec) - PAD.l) / plotW).toFixed(4);
+    const color = LEVEL_COLOR[lv];
+    if (prev) lineGrad.append(svg('stop', { offset: off, style: `stop-color:${LEVEL_COLOR[prev as keyof typeof LEVEL_COLOR]}` }));
+    lineGrad.append(svg('stop', { offset: off, style: `stop-color:${color}` }));
+    prev = lv;
   }
-  let d = '';
-  for (let sec = 0; sec <= s.duration; sec += 0.5) {
-    const st = stateAt(s, sec);
-    d += `${d ? ' L' : 'M'}${x(sec).toFixed(1)} ${y(st.down ? 3000 : st.rtt).toFixed(1)}`;
+  const fade = svg('linearGradient', { id: 'tr-fade', x1: 0, y1: 0, x2: 0, y2: 1 }, svg('stop', { offset: 0, style: 'stop-color:#fff;stop-opacity:1' }), svg('stop', { offset: 1, style: 'stop-color:#fff;stop-opacity:0' }));
+  const mask = svg('mask', { id: 'tr-mask', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: W, height: TH }, svg('rect', { x: 0, y: PAD.t, width: W, height: plotH, fill: 'url(#tr-fade)' }));
+  const playedX = live ? x(tNow) : W;
+  const clip = svg('clipPath', { id: 'tr-played' }, svg('rect', { x: 0, y: 0, width: playedX, height: TH }));
+  root.append(svg('defs', {}, lineGrad, fade, mask, clip));
+
+  // ---- latency scale
+  for (const v of LAT_TICKS) {
+    root.append(svg('line', { x1: PAD.l, x2: W - PAD.r, y1: y(v), y2: y(v), class: 'grid' }));
+    root.append(text({ x: PAD.l - 10, y: y(v) + 4, class: 'axis', 'text-anchor': 'end' }, v >= 1000 ? `${v / 1000} s` : `${v} ms`));
   }
-  svgRoot.append(svg('path', { d, class: 'trace-line' }));
+  // No network = latency off the chart: the top row of the scale.
+  const yDown = y(LAT_MAX);
+  root.append(svg('line', { x1: PAD.l, x2: W - PAD.r, y1: yDown, y2: yDown, class: 'grid grid-down' }));
+  root.append(text({ x: PAD.l - 10, y: yDown + 4, class: 'axis axis-down', 'text-anchor': 'end' }, 'No network'));
+  root.append(svg('line', { x1: PAD.l, x2: W - PAD.r, y1: bottom, y2: bottom, class: 'baseline' }));
+  const every = plotW < 480 ? 20 : 10;
+  for (let sec = 0; sec <= s.duration; sec += every) {
+    const anchor = sec === 0 ? 'start' : sec >= s.duration ? 'end' : 'middle';
+    root.append(text({ x: x(sec), y: TH - 6, class: 'axis', 'text-anchor': anchor }, `${sec} s`));
+  }
+
+  // ---- the latency curve; while the network is down it runs along the "No network" row
+  const run: Array<[number, number]> = [];
+  for (let sec = 0; sec <= s.duration + 1e-9; sec += STEP) run.push([x(sec), levelAt(sec) === 'down' ? yDown : y(stateAt(s, sec).rtt)]);
+  const runs = [run];
+  const series = () => {
+    const g = svg('g', {});
+    for (const r of runs) {
+      const d = smoothPath(r);
+      if (!d) continue;
+      g.append(svg('path', { d: `${d} L${r[r.length - 1][0].toFixed(1)} ${bottom} L${r[0][0].toFixed(1)} ${bottom} Z`, class: 'tr-area', fill: 'url(#tr-line)', mask: 'url(#tr-mask)' }));
+      // One pen sweeping left to right: each segment starts and lasts by where it sits in time.
+      const from = (r[0][0] - PAD.l) / plotW;
+      const span = Math.max(0.05, (r[r.length - 1][0] - r[0][0]) / plotW);
+      g.append(svg('path', { d, class: 'tr-line', stroke: 'url(#tr-line)', pathLength: 1, style: `animation-delay:${(from * 1.4).toFixed(2)}s;animation-duration:${(span * 1.4).toFixed(2)}s` }));
+    }
+    return g;
+  };
+  if (live) {
+    // Played part at full strength, the rest of the trace faded.
+    const ahead = series();
+    ahead.setAttribute('class', 'tr-ahead');
+    const played = series();
+    played.setAttribute('clip-path', 'url(#tr-played)');
+    root.append(ahead, played);
+  } else {
+    root.append(series());
+  }
+
+  // ---- when WebPulse raised the alarm
   for (const w of warnTimes()) {
     if (w < 0 || w > s.duration) continue;
-    svgRoot.append(svg('line', { x1: x(w), x2: x(w), y1: 14, y2: TH - 16, class: 'warn-line' }));
-    const label = svg('text', { x: x(w) - 4, y: 11, class: 'mark-label warn', 'text-anchor': 'end' });
-    label.textContent = 'WebPulse warned';
-    svgRoot.append(label);
+    const wx = x(w);
+    const label = 'WebPulse warned';
+    const pw = label.length * 6.4 + 16;
+    const px = Math.min(Math.max(wx - pw / 2, PAD.l), W - PAD.r - pw);
+    root.append(svg('line', { x1: wx, x2: wx, y1: PAD.t - 4, y2: bottom, class: 'warn-line' }));
+    root.append(svg('rect', { x: px, y: 2, width: pw, height: 20, rx: 10, class: 'warn-pill' }));
+    root.append(text({ x: px + pw / 2, y: 16, class: 'warn-text', 'text-anchor': 'middle' }, label));
   }
-  for (let sec = 0; sec <= s.duration; sec += 10) {
-    const label = svg('text', { x: x(sec) + 3, y: TH - 2, class: 'axis' });
-    label.textContent = `${sec}s`;
-    svgRoot.append(label);
+
+  // ---- now
+  if (live) {
+    const cx = x(tNow);
+    root.append(svg('line', { x1: cx, x2: cx, y1: PAD.t, y2: bottom, class: 'cursor' }));
+    const down = levelAt(tNow) === 'down';
+    root.append(svg('circle', { cx, cy: down ? yDown : y(stateAt(s, tNow).rtt), r: 5, class: `cursor-dot${down ? ' down' : ''}` }));
   }
-  if (t !== null && t >= 0 && t <= s.duration) svgRoot.append(svg('line', { x1: x(t), x2: x(t), y1: 14, y2: TH - 16, class: 'cursor' }));
-  const ph = t !== null && t >= 0 && t <= s.duration ? phaseAt(t) : null;
+
+  const ph = live ? phaseAt(tNow) : null;
   traceBox.replaceChildren(
     h(
       'div',
       { class: 'trace-head' },
-      h('b', {}, `Network: ${scenario.name}`),
-      h('span', { class: 'muted' }, 'line = latency (higher is worse) · red band = no network'),
+      h('b', {}, 'Latency'),
+      h('span', { class: 'trace-legend', 'aria-hidden': 'true' }, h('span', {}, h('i', { class: 'sw-ok' }), 'Healthy'), h('span', {}, h('i', { class: 'sw-fade' }), 'Getting worse'), h('span', {}, h('i', { class: 'sw-down' }), 'No network')),
       ph ? h('span', { class: `phase ${ph.cls}` }, ph.label) : '',
-      t !== null && t >= 0 ? h('span', { class: 'clock' }, `${Math.min(t, s.duration).toFixed(0)}s / ${s.duration}s`) : '',
+      t !== null && t >= 0 ? h('span', { class: 'clock' }, `${Math.min(t, s.duration).toFixed(0)} s / ${s.duration} s`) : '',
     ),
-    svgRoot,
+    root,
   );
 }
+
+window.addEventListener('resize', () => drawTrace(lastTraceT));
 
 // ------------------------------------------------------------------ columns
 
@@ -181,8 +272,7 @@ function setupColumns(): void {
       { class: `col col-${c.mode} is-loading`, 'aria-label': MODES[i].title },
       h('header', {}, h('b', {}, MODES[i].title), h('small', {}, MODES[i].sub)),
       c.doing,
-      h('div', { class: 'frame-wrap' }, c.frame, h('div', { class: 'frame-loading', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), 'Starting this app…')),
-      h('div', { class: 'board-title' }, 'Scoreboard'),
+      h('div', { class: 'frame-wrap' }, c.frame, h('div', { class: 'frame-loading', role: 'status' }, h('i', { class: 'spinner', 'aria-hidden': 'true' }), 'Starting…')),
       c.board,
     );
   }
@@ -190,13 +280,13 @@ function setupColumns(): void {
   drawTabs();
   verdict.replaceChildren();
   phase = 'idle';
-  setStatus('Ready. Press Run and all three apps start together.');
+  setStatus('All three apps start together. Takes 80 s.');
   // Hold the link in the scenario's starting state while the apps load, so they learn the real baseline.
   fetch('/lab/start', { method: 'POST', body: JSON.stringify({ sessions: columns.map((c) => c.session), scenario: scenario.id, delayMs: 3_600_000 }) }).catch(() =>
-    setStatus('Can’t reach the demo server. Start it with `npm start` in your terminal, then reload this page.', true),
+    setStatus('Can’t reach the demo server. Run `npm start`, then reload.', true),
   );
   runBtn.removeAttribute('disabled');
-  runBtn.textContent = '▶ Run this scenario';
+  runBtn.textContent = 'Run';
   drawBoards();
 }
 
@@ -226,7 +316,7 @@ function leadTime(c: Column): number | null {
   return leadTimeSec(c.snap.transitions, dropAt);
 }
 
-interface RowDef {
+interface TileDef {
   label: string;
   help: string;
   value: (c: Column) => number | null;
@@ -234,40 +324,43 @@ interface RowDef {
   better: 'high' | 'low';
 }
 
-const ROWS: RowDef[] = [
-  { label: 'Orders completed', help: 'Deliveries the rider finished in the time', value: (c) => c.snap?.metrics.ordersCompleted ?? null, fmt: String, better: 'high' },
-  { label: 'Errors shown', help: 'Error messages the rider had to read', value: (c) => c.snap?.metrics.errorsShown ?? null, fmt: String, better: 'low' },
-  { label: 'Stuck on spinners', help: 'Time the rider waited for the app', value: (c) => c.snap?.metrics.blockedMs ?? null, fmt: fmtMs, better: 'low' },
-  { label: 'Waiting to sync', help: 'Changes saved on the phone, not yet on the server', value: (c) => c.snap?.outbox ?? null, fmt: String, better: 'low' },
-  { label: 'Lost actions', help: 'Actions that never reached the server (checked on the server)', value: lostActions, fmt: String, better: 'low' },
-  { label: 'Duplicate payments', help: 'Customers charged twice after a retry (checked on the server)', value: (c) => c.truth?.duplicatePayments ?? null, fmt: String, better: 'low' },
-  { label: 'Data over the network', help: 'Uploaded + downloaded through the weak link', value: (c) => (c.truth ? c.truth.bytesIn + c.truth.bytesOut : null), fmt: (v) => `${Math.round(v / 1024)} KB`, better: 'low' },
+/** The three numbers a viewer needs; the rest is in the result summary after the run. */
+const TILES: TileDef[] = [
+  { label: 'Orders', help: 'Deliveries the rider finished', value: (c) => c.snap?.metrics.ordersCompleted ?? null, fmt: String, better: 'high' },
+  { label: 'Errors', help: 'Error messages the rider had to read', value: (c) => c.snap?.metrics.errorsShown ?? null, fmt: String, better: 'low' },
+  { label: 'Waiting', help: 'Time the rider was stuck on a spinner', value: (c) => c.snap?.metrics.blockedMs ?? null, fmt: fmtMs, better: 'low' },
 ];
 
 function drawBoards(): void {
   const done = phase === 'done';
   for (const c of columns) {
-    const rows = ROWS.map((r) => {
+    const tiles = TILES.map((r) => {
       const v = r.value(c);
       const all = columns.map((x) => r.value(x)).filter((n): n is number => n !== null);
       const best = r.better === 'high' ? Math.max(...all) : Math.min(...all);
       const isBest = done && v !== null && all.length === columns.length && v === best && all.some((n) => n !== best);
-      return h('div', { class: `row${isBest ? ' best' : ''}`, title: r.help }, h('span', {}, r.label), h('b', {}, v === null ? '…' : r.fmt(v), isBest ? ' ★' : ''));
+      return h('div', { class: `tile${isBest ? ' best' : ''}`, title: r.help }, h('b', {}, v === null ? '–' : r.fmt(v)), h('span', {}, r.label));
     });
     if (c.mode === 'predictive') {
       const lead = leadTime(c);
-      rows.push(h('div', { class: `row${lead ? ' best' : ''}`, title: 'How long before the first drop WebPulse raised the alarm' }, h('span', {}, 'Warning before the drop'), h('b', {}, lead === null ? '…' : lead > 0 ? `${lead.toFixed(1)} s ★` : 'none')));
+      tiles.push(h('div', { class: `tile${lead ? ' best' : ''}`, title: 'How long before the first drop WebPulse warned' }, h('b', {}, lead === null ? '–' : lead > 0 ? `${lead.toFixed(1)}s` : 'none'), h('span', {}, 'Warned')));
     }
-    c.board.replaceChildren(...rows);
-    if (phase === 'idle') c.board.prepend(h('p', { class: 'board-hint' }, 'Press “Run this scenario” to fill this in.'));
+    // Lost actions and double charges are checked on the server after the run; shown only if they happened.
+    const lost = lostActions(c) ?? 0;
+    const dup = c.truth?.duplicatePayments ?? 0;
+    c.board.replaceChildren(
+      h('div', { class: `tiles${tiles.length === 4 ? ' four' : ''}` }, tiles),
+      lost ? h('p', { class: 'board-alert' }, `${lost} action${lost > 1 ? 's' : ''} never reached the server`) : '',
+      dup ? h('p', { class: 'board-alert' }, `${dup} customer${dup > 1 ? 's' : ''} charged twice`) : '',
+    );
 
     // Live caption: what this app is doing right now.
     const s = c.snap;
-    let text = phase === 'idle' || phase === 'loading' ? 'Waiting to start' : '';
+    let text = phase === 'idle' || phase === 'loading' ? 'Not started' : '';
     let cls = '';
     if (s && (phase === 'running' || phase === 'settling')) {
       if (c.mode === 'baseline') {
-        text = s.metrics.errorsShown ? `Rider has seen ${s.metrics.errorsShown} error${s.metrics.errorsShown > 1 ? 's' : ''}` : 'Waiting for the server on every tap';
+        text = s.metrics.errorsShown ? `${s.metrics.errorsShown} error${s.metrics.errorsShown > 1 ? 's' : ''} shown` : 'Waiting for the server';
         cls = s.metrics.errorsShown ? 'bad' : '';
       } else if (s.doing) {
         text = s.doing.text;
@@ -288,7 +381,7 @@ async function runAll(): Promise<void> {
   phase = 'loading';
   runBtn.setAttribute('disabled', '');
   drawPicker();
-  setStatus('Loading three copies of the app…');
+  setStatus('Loading the apps…');
   const t0 = Date.now();
   while (columns.some((c) => !c.snap) && Date.now() - t0 < 15_000) await sleep(200);
   // A few seconds of probes on the starting link, so each app learns what "normal" looks like.
@@ -298,7 +391,7 @@ async function runAll(): Promise<void> {
     phase = 'idle';
     runBtn.removeAttribute('disabled');
     drawPicker();
-    setStatus('The apps didn’t finish loading. Check that `npm start` is running, then reload this page.', true);
+    setStatus('The apps didn’t load. Check `npm start` is running, then reload.', true);
     return;
   }
   try {
@@ -309,12 +402,12 @@ async function runAll(): Promise<void> {
     phase = 'idle';
     runBtn.removeAttribute('disabled');
     drawPicker();
-    setStatus('Can’t reach the demo server. Start it with `npm start`, then press Run again.', true);
+    setStatus('Can’t reach the demo server. Run `npm start`, then press Run.', true);
     return;
   }
   for (const c of columns) c.frame.contentWindow?.postMessage({ type: 'run', scenario: scenario.id, startAt, autopilot: true }, location.origin);
   phase = 'running';
-  setStatus('Running: same rider, same taps, same network in all three apps.');
+  setStatus('Running. Same taps, same network in all three.');
 
   const end = startAt + scenario.duration * 1000;
   while (Date.now() < end) {
@@ -323,7 +416,7 @@ async function runAll(): Promise<void> {
     await sleep(250);
   }
   phase = 'settling';
-  setStatus('Network restored. Letting saved work sync…');
+  setStatus('Network back. Syncing saved work…');
   const settleEnd = Date.now() + 12_000;
   while (Date.now() < settleEnd && columns.some((c) => (c.snap?.outbox ?? 0) > 0)) {
     drawBoards();
@@ -344,17 +437,17 @@ async function runAll(): Promise<void> {
     day += 1;
     sessionStorage.setItem('webpulse:day', String(day));
   }
-  setStatus('Finished. ★ marks the best result in each row.');
+  setStatus('Done. Green marks the best result.');
   drawTrace(null);
   drawBoards();
   drawVerdict();
   drawPicker();
   runBtn.removeAttribute('disabled');
-  runBtn.textContent = '↻ Run again';
+  runBtn.textContent = 'Run again';
 }
 
 function verdictCard(label: string, before: string, after: string): HTMLElement {
-  return h('div', { class: 'vcard' }, h('small', {}, label), h('div', {}, h('s', {}, before), ' → ', h('b', {}, after)));
+  return h('div', { class: 'vcard' }, h('small', {}, label), h('div', {}, h('s', {}, before), ' ', h('b', {}, after)));
 }
 
 function drawVerdict(): void {
@@ -374,11 +467,11 @@ function drawVerdict(): void {
   if (dupB) cards.push(verdictCard('Duplicate payments', String(dupB), String(p.truth?.duplicatePayments ?? 0)));
   const lead = leadTime(p);
   verdict.replaceChildren(
-    h('div', { class: 'verdict-title' }, 'Result: standard app → WebPulse'),
+    h('h2', { class: 'verdict-title' }, 'Standard app vs WebPulse'),
     h('div', { class: 'vcards' }, cards),
     lead
-      ? h('p', { class: 'verdict-lead' }, `WebPulse saw the drop coming ${lead.toFixed(1)} s before it happened, and used that time to save work and screens.`)
-      : h('p', { class: 'verdict-lead muted' }, scenario.route ? 'No warning on the first trip: this drop gives almost no signal. Run it again: WebPulse now remembers where the network died.' : 'This drop gave almost no warning. WebPulse fell back to its offline mode.'),
+      ? h('p', { class: 'verdict-lead' }, `Warned ${lead.toFixed(1)} s before the drop.`)
+      : h('p', { class: 'verdict-lead muted' }, scenario.route ? 'No warning on the first trip. Run it again: WebPulse now remembers this spot.' : 'No warning before this drop. WebPulse fell back to offline mode.'),
   );
 }
 
@@ -394,47 +487,28 @@ async function resetMemory(): Promise<void> {
   setupColumns();
 }
 
-const legend = h(
-  'div',
-  { class: 'legend-row' },
-  h('span', { class: 'chip chip-green' }, h('i', { class: 'dot' }), 'Healthy'),
-  h('span', { class: 'muted' }, 'normal'),
-  h('span', { class: 'chip chip-amber' }, h('i', { class: 'dot' }), 'Drop likely'),
-  h('span', { class: 'muted' }, 'saving work & screens now'),
-  h('span', { class: 'chip chip-red' }, h('i', { class: 'dot' }), 'Drop imminent'),
-  h('span', { class: 'muted' }, 'using saved copies'),
-  h('span', { class: 'chip chip-offline' }, h('i', { class: 'dot' }), 'Offline'),
-  h('span', { class: 'muted' }, 'work queued on the phone'),
-);
-
 mount(
   root,
   h(
     'div',
-    { class: 'compare' },
-    h(
-      'header',
-      { class: 'topbar' },
-      h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo' }), 'WebPulse'),
-      h('span', { class: 'muted' }, 'Live comparison'),
-      h('nav', {}, h('a', { href: '/app' }, 'Rider app'), h('a', { href: '/results' }, 'Benchmarks'), h('a', { href: 'https://github.com/rajsingh1301/webpulse' }, 'GitHub')),
-    ),
+    { class: 'page compare' },
+    topbar('/compare'),
     h(
       'section',
       { class: 'explain' },
-      h('h1', {}, 'Same rider. Same network. Three apps.'),
-      h('p', {}, 'A delivery rider picks up orders, takes a proof photo and collects payment. The exact same taps happen in three versions of the app while the network below gets worse. Watch who keeps working.'),
-      h('ol', { class: 'steps' }, h('li', {}, h('b', {}, '1'), 'Pick a network situation'), h('li', {}, h('b', {}, '2'), 'Press Run (80 seconds)'), h('li', {}, h('b', {}, '3'), 'Compare the scoreboards')),
+      h('h1', {}, 'Same rider, same network, three apps.'),
+      h('p', {}, 'Pick a network and run it. Watch which app keeps working.'),
     ),
     picker,
+    scnDesc,
     h('div', { class: 'controls' }, runBtn, status, dayTag, h('button', { class: 'btn small', onclick: () => void resetMemory(), title: 'Forget the dead zones WebPulse has learned' }, 'Reset memory')),
     traceBox,
-    legend,
     verdict,
     tabs,
     grid,
   ),
 );
 drawPicker();
-drawTrace(null);
+// The trace draws itself in on the first visit of the session only.
+drawTrace(null, firstVisit('compare'));
 setupColumns();

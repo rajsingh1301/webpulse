@@ -3,63 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0f1d">
+<meta name="theme-color" content="#fafaf9">
 <meta name="description" content="WebPulse predicts network drops seconds before they happen and prepares the app before the user feels them.">
-<title>WebPulse · Network weather for web apps</title>
+<title>WebPulse</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/dist/app.css">
+<!-- Do not paint until the page script below has built the page (no blank first frame). -->
+<link rel="expect" href="#ready" blocking="render">
+
+<noscript><style>.numbers.is-waiting .cmp-row em { width: var(--w); }</style></noscript>
 </head>
 <body>
-<div class="landing">
+<div class="page landing">
   <header class="topbar">
-    <a class="brand" href="/"><span class="logo"></span>WebPulse</a>
-    <nav><a href="/compare">Live comparison</a><a href="/app">Rider app</a><a href="/results">Benchmarks</a><a href="https://github.com/rajsingh1301/webpulse">GitHub</a></nav>
+    <a class="brand" href="/" aria-current="page"><span class="logo" aria-hidden="true"></span>WebPulse</a>
+    <nav aria-label="Main"><a href="/compare">Compare</a><a href="/app">Rider app</a><a href="/results">Results</a><a href="https://github.com/rajsingh1301/webpulse">GitHub</a></nav>
+    <a class="btn primary small nav-cta" href="https://github.com/rajsingh1301/webpulse#use-the-sdk">Get started</a>
   </header>
-  <section class="landing-hero">
-    <h1>Your app should know the network is about to <em>drop</em>, before your user does.</h1>
-    <p>WebPulse forecasts connectivity drops seconds ahead, from live latency probes and the places your users lose signal every day. Then it acts first: syncs what matters, saves the next screens, shrinks uploads and switches to offline mode, so the drop is a non-event.</p>
-    <div class="cta">
-      <a class="btn primary" href="/compare">▶ Watch the live comparison</a>
-      <a class="btn" href="/app">Open the rider app</a>
-      <a class="btn" href="/results">See the benchmarks</a>
+
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <h1 id="hero-title">Know the network will drop before your users do.</h1>
+      <p class="hero-sub">WebPulse is an SDK you add to your web app. It predicts a connection drop seconds ahead, then sends what matters, saves the next screens and switches your app to offline mode in time.</p>
+      <div class="cta">
+        <a class="btn primary big" href="https://github.com/rajsingh1301/webpulse#use-the-sdk">Get started</a>
+        <a class="btn big" href="/compare"><svg class="play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"/></svg>Watch the live demo</a>
+      </div>
+      <div class="install">
+        <code id="install-cmd">git clone https://github.com/rajsingh1301/webpulse</code>
+        <button class="install-copy" type="button" data-copy="install-cmd">Copy</button>
+      </div>
+      <a class="hero-link" href="/app">Or try the demo delivery app</a>
+    </div>
+
+    <div class="hero-visual">
+      <figure class="sig-card">
+        <div class="sig-head">
+          <b>Metro tunnel</b>
+          <ul class="sig-legend" aria-label="Legend">
+            <li class="lg-stable">Stable</li>
+            <li class="lg-prep">WebPulse preparing</li>
+            <li class="lg-off">Offline</li>
+          </ul>
+        </div>
+        <div class="sig-chart" id="hero-chart" role="img" aria-label="Chart of signal quality on a metro ride. The signal is stable, then starts to weaken. WebPulse warns 15.8 seconds before the network is lost for 20 seconds, then the signal comes back."></div>
+        <noscript><p class="sig-noscript">On a metro ride, WebPulse warns 15.8 s before the network is lost for 20 s.</p></noscript>
+      </figure>
+      <!-- Values from bench/results/latest.md (Metro tunnel warning; totals across all situations). -->
+      <dl class="hero-stats">
+        <div><dt>warning before signal loss (metro tunnel)</dt><dd>15.8 s</dd></div>
+        <div><dt>bad-network situations tested (emulated)</dt><dd>5</dd></div>
+        <div><dt>less time stuck on loading spinners</dt><dd>5×</dd></div>
+      </dl>
     </div>
   </section>
-  <h2 class="section-title">How it works</h2>
-  <section class="how">
-    <div><b>1 · Listen</b><span>A tiny heartbeat every 1–2 s measures latency, jitter and lost packets. Optional GPS.</span></div>
-    <div><b>2 · Predict</b><span>A trained model turns that into “drop likely in ~15 s”, with the reason. It also remembers places where the network died.</span></div>
-    <div><b>3 · Act early</b><span>Send what matters now, save the next screens and maps, shrink photos and payloads, slow down background sync.</span></div>
-    <div><b>4 · Recover</b><span>Work done offline is queued on the phone and synced in order when the network returns, never twice.</span></div>
+
+  <section class="trust" aria-label="Project facts" data-reveal>
+    <a class="star-btn" href="https://github.com/rajsingh1301/webpulse">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      Star on GitHub<span class="star-count" id="star-count" hidden></span>
+    </a>
+    <ul class="trust-facts"><li>Open source, MIT licensed</li><li>No dependencies</li><li>Written in TypeScript</li></ul>
+    <!-- TODO: add a "Used by" logo row or a short testimonial here once there are real ones. Never add placeholder logos or quotes that could pass as real. -->
   </section>
-  <figure class="shot">
-    <img src="/img/compare.jpg" alt="Inside a metro tunnel: the standard app is stuck uploading, the offline-first app cannot load orders, the WebPulse app keeps working from screens it saved before the drop">
-    <figcaption>Inside the tunnel: the standard app is stuck, the offline-first app can’t open new orders, WebPulse keeps going with screens it saved before the drop.</figcaption>
-  </figure>
-  <h2 class="section-title">What WebPulse does</h2>
-  <section class="features">
-    <div class="feature"><h3>📈 Trend forecaster</h3><p>A tiny logistic model reads RTT level, slope, jitter and probe loss every second and outputs a drop risk with an ETA. Trained on emulated traces, runs in the browser in microseconds.</p></div>
-    <div class="feature"><h3>📍 Dead-Zone Memory</h3><p>Learns where the connection dies (geohash cells, stored only on the device) and warns 20+ seconds before you reach the tunnel, even when the signal gives no hint.</p></div>
-    <div class="feature"><h3>⚡ Pre-drop flush</h3><p>The moment a drop is predicted, pending writes are sent critical-first, with idempotency keys so retries can never charge twice.</p></div>
-    <div class="feature"><h3>🗂 Predictive prefetch</h3><p>Screens the user is likely to open next are saved while the link still works, so they open instantly during the outage.</p></div>
-    <div class="feature"><h3>🗜 Adaptive payloads</h3><p>On a fading link, photos are downscaled and JSON is gzip-compressed in the browser; analytics wait until the network is healthy.</p></div>
-    <div class="feature"><h3>🧠 Compute placement</h3><p>Work that normally runs on the server (like earnings summaries) moves on-device when the network is at risk.</p></div>
-    <div class="feature"><h3>🔄 Adaptive sync</h3><p>Background refresh runs every 15 s on a healthy link, syncs once right before a predicted drop, slows down on a weak link, pauses when the drop is imminent and catches up on recovery.</p></div>
-    <div class="feature"><h3>🖼 Network-aware media</h3><p>Maps and images load in HD on a healthy link and as light versions when a drop is near; light copies are saved in advance for offline use.</p></div>
-    <div class="feature"><h3>💾 Offline-first fallback</h3><p>Durable IndexedDB outbox, cached screens and an offline app shell. Nothing typed or tapped is lost.</p></div>
+
+  <section class="numbers is-waiting" aria-labelledby="numbers-title" data-reveal>
+    <div class="sec-head">
+      <h2 id="numbers-title">What changes for the rider</h2>
+      <p>The same rider, the same 5 bad-network situations, measured automatically.</p>
+    </div>
+    <div class="cmp-grid">
+      <article class="cmp">
+        <p class="cmp-win">5× less waiting</p>
+        <p class="cmp-label">Time stuck on loading spinners</p>
+        <div class="cmp-bars">
+          <div class="cmp-row"><span>Standard app</span><i><em style="--w:100%"></em></i><b>144 s</b></div>
+          <div class="cmp-row is-wp"><span>With WebPulse</span><i><em style="--w:19%"></em></i><b>27 s</b></div>
+        </div>
+      </article>
+      <article class="cmp">
+        <p class="cmp-win">25% more orders</p>
+        <p class="cmp-label">Deliveries finished in the same time</p>
+        <div class="cmp-bars">
+          <div class="cmp-row"><span>Standard app</span><i><em style="--w:80%"></em></i><b>32</b></div>
+          <div class="cmp-row is-wp"><span>With WebPulse</span><i><em style="--w:100%"></em></i><b>40</b></div>
+        </div>
+      </article>
+      <article class="cmp">
+        <p class="cmp-win">Zero errors</p>
+        <p class="cmp-label">Error messages the rider had to read</p>
+        <div class="cmp-bars">
+          <div class="cmp-row"><span>Standard app</span><i><em style="--w:100%"></em></i><b>2</b></div>
+          <div class="cmp-row is-wp"><span>With WebPulse</span><i><em style="--w:0%"></em></i><b>0</b></div>
+        </div>
+      </article>
+    </div>
+    <a class="more" href="/results">See every result</a>
   </section>
-  <pre class="code">import { createWebPulse } from 'webpulse';
 
-const pulse = createWebPulse({ mode: 'predictive' });
-await pulse.start();
+  <section class="how" aria-labelledby="how-title" data-reveal>
+    <div class="sec-head">
+      <h2 id="how-title">How it works</h2>
+    </div>
+    <ol class="flow">
+      <li class="flow-listen"><span class="flow-dot" aria-hidden="true">1</span><b>Listen</b><p>Checks the connection every second or two.</p></li>
+      <li class="flow-predict"><span class="flow-dot" aria-hidden="true">2</span><b>Predict</b><p>Spots a drop up to 15 seconds before it happens, and remembers places where the signal died before.</p></li>
+      <li class="flow-prepare"><span class="flow-dot" aria-hidden="true">3</span><b>Prepare</b><p>Sends your work and saves the next screens, so the app keeps working offline.</p></li>
+    </ol>
+  </section>
 
-pulse.onPrefetch(() => ['/api/orders', ...nextOrders.map(o => `/api/orders/${o.id}`)]);
+  <section class="sdk" aria-labelledby="sdk-title" data-reveal>
+    <div class="sec-head">
+      <h2 id="sdk-title">Add it to your app</h2>
+      <ul class="facts"><li>Under 9 KB gzipped</li><li>No dependencies</li><li>TypeScript</li></ul>
+    </div>
+    <div class="code-card">
+      <div class="code-bar"><span class="code-file">app.ts</span><button class="code-copy" type="button" data-copy="sdk-code">Copy</button></div>
+<pre class="code" id="sdk-code"><code><span class="tk-c">// Copy dist/webpulse.js into your project</span>
+<span class="tk-k">import</span> { createWebPulse } <span class="tk-k">from</span> <span class="tk-s">'./webpulse.js'</span>;
 
-const { data } = await pulse.get('/api/orders/42');                              // level-aware read
-pulse.every('new orders', refreshOrders, { healthy: 15_000, atRisk: 30_000 });    // forecast-driven sync
-await pulse.send('POST', '/api/payments', payment, { priority: 'critical' });   // durable, idempotent write
-const photo = await pulse.prepareImage(blob);                                     // shrinks only when at risk</pre>
-  <footer class="footer">WebPulse · SpectoV National Hackathon 2026 · Track 2: Web Development (04SNH-WD-04)</footer>
+<span class="tk-c">// Start watching the connection</span>
+<span class="tk-k">const</span> pulse = <span class="tk-f">createWebPulse</span>({ mode: <span class="tk-s">'predictive'</span> });
+<span class="tk-k">await</span> pulse.<span class="tk-f">start</span>();
+
+<span class="tk-c">// Opens from a saved copy when the network is about to drop</span>
+<span class="tk-k">const</span> { data } = <span class="tk-k">await</span> pulse.<span class="tk-f">get</span>(<span class="tk-s">'/api/orders/42'</span>);
+
+<span class="tk-c">// Important writes go first, and wait safely if you are offline</span>
+<span class="tk-k">await</span> pulse.<span class="tk-f">send</span>(<span class="tk-s">'POST'</span>, <span class="tk-s">'/api/payments'</span>, payment, { priority: <span class="tk-s">'critical'</span> });</code></pre>
+    </div>
+    <div class="needs">
+      <b>Your server also needs</b>
+      <ul>
+        <li>A fast <code>GET /pulse/ping</code> route, so the app can measure the connection.</li>
+        <li>Support for the <code>Idempotency-Key</code> header, so a retried payment is never charged twice.</li>
+        <li>To accept gzip request bodies (<code>Content-Encoding: gzip</code>), which are sent when the network is weak.</li>
+      </ul>
+      <p>Only calls made with <code>pulse.get</code> and <code>pulse.send</code> are protected.</p>
+    </div>
+  </section>
+
+  <footer class="footer">SpectoV National Hackathon 2026, Track 2 (04SNH-WD-04)</footer>
 </div>
+<script src="/dist/nav.js"></script>
+<script src="/dist/landing.js"></script>
+<div id="ready" hidden></div>
 </body>
 </html>

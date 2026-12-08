@@ -83,6 +83,13 @@ export class ResponseCache {
     return this.keys.has(url);
   }
 
+  /** When this URL was last saved (ms since epoch); 0 if saved in an earlier session; null if not saved. */
+  savedAt(url: string): number | null {
+    const at = this.memory.get(url)?.at ?? this.blobs.get(url)?.at;
+    if (at !== undefined) return at;
+    return this.keys.has(url) ? 0 : null;
+  }
+
   get size(): number {
     return this.keys.size;
   }

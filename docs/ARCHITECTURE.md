@@ -1,6 +1,6 @@
 # WebPulse architecture
 
-WebPulse is a zero-dependency TypeScript SDK (≈8 KB gzipped) plus a demo app,
+WebPulse is a zero-dependency TypeScript SDK (under 9 KB gzipped) plus a demo app,
 a network-emulating server and a benchmark lab that proves the SDK's effect.
 
 ```mermaid

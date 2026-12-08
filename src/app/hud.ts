@@ -1,4 +1,4 @@
-import type { HistoryPoint, LedgerEntry, PulseState, WebPulse } from '../sdk/index.ts';
+import type { HistoryPoint, PulseState, WebPulse } from '../sdk/index.ts';
 import { fmtKb, h, svg } from './dom.ts';
 
 export const LEVEL_TEXT = {
@@ -9,24 +9,11 @@ export const LEVEL_TEXT = {
 } as const;
 
 const LEVEL_HELP = {
-  green: 'The network looks normal. Everything runs at full quality.',
-  amber: 'The signal is fading. WebPulse is saving data and screens before the drop.',
-  red: 'The drop is seconds away. Screens open from saved copies; only critical data is sent.',
-  offline: 'No network. Work is saved on the phone and will sync automatically.',
+  green: 'All normal. Full quality.',
+  amber: 'Signal fading. Saving work and screens now.',
+  red: 'Drop in seconds. Using saved copies.',
+  offline: 'No network. Work is saved and will sync.',
 } as const;
-
-const KIND_ICON: Record<LedgerEntry['kind'], string> = {
-  level: '📡',
-  flush: '⚡',
-  prefetch: '📥',
-  compress: '🗜',
-  media: '🖼',
-  queue: '⏸',
-  sync: '🔄',
-  compute: '🧮',
-  memory: '📍',
-  cache: '💾',
-};
 
 /** Live "network weather" panel for a WebPulse instance. */
 export function createHud(pulse: WebPulse, opts: { compact?: boolean } = {}): HTMLElement {
@@ -54,36 +41,41 @@ function draw(root: HTMLElement, s: PulseState, compact: boolean): void {
     { class: 'hud-head' },
     h('span', { class: `chip chip-${s.level}` }, h('i', { class: 'dot' }), LEVEL_TEXT[s.level]),
     predictive
-      ? s.level === 'green'
-        ? h('span', { class: 'hud-risk', title: 'Probability that the connection drops in the next 15 seconds' }, h('b', {}, 'Low'), ` chance of a drop (${risk}%)`)
-        : h('span', { class: 'hud-risk', title: 'Probability that the connection drops in the next 15 seconds' }, h('b', {}, `${risk}%`), ' chance of a drop')
-      : h('span', { class: 'hud-risk muted' }, 'no forecast (reacts after failures)'),
-    f?.etaSec ? h('span', { class: 'hud-eta' }, `in ~${f.etaSec}s`) : null,
+      ? h('span', { class: 'hud-risk', title: 'Chance the connection drops in the next 15 seconds' }, 'Drop risk ', h('b', {}, s.level === 'green' ? 'low' : `${risk}%`), s.level === 'green' ? ` (${risk}%)` : '')
+      : h('span', { class: 'hud-risk muted' }, 'No forecast'),
+    f?.etaSec ? h('span', { class: 'hud-eta' }, `in ~${f.etaSec} s`) : null,
   );
-  const help = h('div', { class: 'hud-help' }, predictive ? LEVEL_HELP[s.level] : s.level === 'offline' ? LEVEL_HELP.offline : 'Offline-first app: it only notices a problem after requests fail.');
-  const reason = predictive && f && f.reasons.length && s.level !== 'green' ? h('div', { class: 'hud-reason' }, 'Why: ', f.reasons.slice(0, 2).join(' · ')) : null;
+  const help = h('p', { class: 'hud-help' }, predictive || s.level === 'offline' ? LEVEL_HELP[s.level] : 'Reacts only after a request fails.');
+  const reason = predictive && f && f.reasons.length && s.level !== 'green' ? h('p', { class: 'hud-reason' }, `Why: ${f.reasons.slice(0, 2).join(', ')}`) : null;
   const sync = s.sync[0];
   const stats = h(
     'div',
     { class: 'hud-stats' },
-    stat('Waiting to sync', String(s.outbox.size), 'Changes saved on the phone, sent when the network allows'),
-    stat('Saved screens', String(s.cacheEntries), 'Screens and images available without network'),
+    stat('To sync', String(s.outbox.size), 'Changes saved on the phone, sent when the network allows'),
+    stat('Saved screens', String(s.cacheEntries), 'Screens and images that open without network'),
     stat('Data saved', fmtKb(s.bytesSaved), 'Bytes not sent thanks to compression and smaller photos'),
-    sync ? stat('Order refresh', sync.everyMs === null ? 'paused' : `${Math.round(sync.everyMs / 1000)}s`, 'How often new orders are checked right now') : stat('Dead zones', String(s.deadZones), 'Places where the network died before'),
+    sync ? stat('Order checks', sync.everyMs === null ? 'paused' : `${Math.round(sync.everyMs / 1000)} s`, 'How often new orders are checked right now') : stat('Dead zones', String(s.deadZones), 'Places where the network died before'),
   );
   const ledger = h(
     'ol',
     { class: 'hud-ledger', 'aria-label': 'What WebPulse did' },
-    s.ledger.slice(0, compact ? 4 : 9).map((e) => h('li', { class: `lg lg-${e.kind}` }, h('span', { class: 'lg-icon', 'aria-hidden': 'true' }, KIND_ICON[e.kind]), h('span', { class: 'lg-text' }, e.text), h('time', {}, ago(e.t)))),
+    s.ledger.slice(0, 8).map((e) => h('li', { class: `lg lg-${e.kind}` }, h('span', { class: 'lg-text' }, e.text), h('time', {}, ago(e.t)))),
   );
+  const chartLabel = h('div', { class: 'hud-label' }, h('span', {}, 'Last minute'), predictive ? h('span', { class: 'legend' }, h('i', { class: 'lg-rtt' }), 'latency', h('i', { class: 'lg-risk' }), 'drop risk') : '');
+  if (compact) {
+    // Under each phone on Compare: status and the last minute only. The column's "Now:" line
+    // already shows the latest action, so the stats and the action log are left out here.
+    root.replaceChildren(head, chartLabel, chart(s.history, predictive));
+    return;
+  }
   root.replaceChildren(
     head,
-    compact ? '' : help,
+    help,
     reason ?? '',
-    h('div', { class: 'hud-label' }, h('span', {}, 'Latency, last minute'), predictive ? h('span', { class: 'legend' }, h('i', { class: 'lg-rtt' }), 'latency ', h('i', { class: 'lg-risk' }), 'drop risk') : ''),
+    chartLabel,
     chart(s.history, predictive),
     stats,
-    h('div', { class: 'hud-label' }, h('span', {}, compact ? 'Latest actions' : 'What it did, and why')),
+    s.ledger.length ? h('div', { class: 'hud-label' }, h('span', {}, 'What it did')) : '',
     ledger,
   );
 }
@@ -94,7 +86,7 @@ function stat(label: string, value: string, title: string): HTMLElement {
 
 function ago(t: number): string {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)}m ago`;
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`;
 }
 
 const W = 320;
