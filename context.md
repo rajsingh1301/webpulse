@@ -22,6 +22,7 @@ It is made of:
 * **Repo:** https://github.com/rajsingh1301/webpulse (local copy: `~/developer/webpulse`)
 * **Live:** https://webpulse-8tdn.onrender.com on Render (free plan, `render.yaml`; redeploys on every push to `main`; sleeps after 15 min idle, ~1 min to wake)
 * **Submission needs:** PPT (Google Drive link, SNH format), GitHub repo, demo video (max 5 min), written project details.
+* **Deadline:** 6 Dec 2026 on the site, extended to **8 Dec 2026** by email to the owner. Evaluation 7–13 Dec, winners 14 Dec.
 * **Rules that matter:** original work only, no plagiarism; AI tools are allowed but **significant third-party tools must be disclosed** and the participant must be able to explain the implementation.
 
 ### What the problem statement asks for, and where it is
