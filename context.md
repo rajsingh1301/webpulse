@@ -20,6 +20,7 @@ It is made of:
 * **Problem statement:** **04SNH-WD-04: WebPulse (Predictive Network-Aware Application)**
 * **Entry:** individual. Participant: Mayank Raj (GitHub `rajsingh1301`)
 * **Repo:** https://github.com/rajsingh1301/webpulse (local copy: `~/developer/webpulse`)
+* **Live:** https://webpulse-8tdn.onrender.com on Render (free plan, `render.yaml`; redeploys on every push to `main`; sleeps after 15 min idle, ~1 min to wake)
 * **Submission needs:** PPT (Google Drive link, SNH format), GitHub repo, demo video (max 5 min), written project details.
 * **Rules that matter:** original work only, no plagiarism; AI tools are allowed but **significant third-party tools must be disclosed** and the participant must be able to explain the implementation.
 

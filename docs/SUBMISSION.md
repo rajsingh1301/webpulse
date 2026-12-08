@@ -45,6 +45,7 @@ See `docs/ARCHITECTURE.md`. Sensing → features → logistic model + Dead-Zone 
 
 ## Links
 
+* Live demo: https://webpulse-8tdn.onrender.com (main demo: https://webpulse-8tdn.onrender.com/compare)
 * Repository: https://github.com/rajsingh1301/webpulse
 * Demo video: _add link_
 * Presentation: _add Google Drive link_

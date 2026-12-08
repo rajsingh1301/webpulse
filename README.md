@@ -4,6 +4,8 @@
 
 > SpectoV National Hackathon 2026 · Track 2: Web Development · **04SNH-WD-04 WebPulse (Predictive Network-Aware Application)**
 
+**Live demo: [webpulse-8tdn.onrender.com](https://webpulse-8tdn.onrender.com)**. Open [Compare](https://webpulse-8tdn.onrender.com/compare) and press **Run** to watch the three apps side by side (80 s). The free host sleeps when idle, so the first visit may take about a minute.
+
 <!-- RESULTS:START -->
 ## Results
 
