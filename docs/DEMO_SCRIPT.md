@@ -1,14 +1,20 @@
-# Demo video script (≤ 5 minutes)
+# Demo video script
 
-Record the screen at 1440p or 1080p. Start the server with `npm start` first.
+The demo video (2:50, 1080p, voice-over) follows this script. Every scene is recorded from the real app; to re-record in your own voice, read the narration column at the times shown.
 
-| Time | Screen | What to say (Hinglish or English) |
+| Time | On screen | Narration |
 |---|---|---|
-| 0:00–0:30 | Landing page `/` | "Every day in India the network drops: metro, lift, basement, weak 4G. Apps only notice after a request has failed. A delivery rider loses the payment, the form, the time. WebPulse predicts the drop before it happens and prepares the app." |
-| 0:30–2:30 | `/compare`, scenario **Metro tunnel**, press **Run** | "Same rider, same taps, same network, three apps. Left: a normal app. Middle: a good offline-first app. Right: WebPulse." Point at the chart as latency rises around 30 s, and at the dashed **WebPulse warned** marker. "Here the signal starts fading. WebPulse's HUD turns amber: *drop predicted in ~12 s*. Look at its panel, *What it did*: it synced orders once more and slowed background sync, saved the next screens and maps, shrank the photo and compressed the GPS trail. The next order it opens shows the light 1 KB map, with the reason written under it." During the outage: "The normal app is stuck on a spinner and shows errors. Offline-first can't open orders it never saw. WebPulse keeps working: the screens were saved before the tunnel." After: read the verdict row (orders, errors, spinner time, warning seconds). |
-| 2:30–3:30 | `/compare`, **Daily metro commute**, run twice | "Some drops give no warning, like a tunnel mouth. Day 1: almost no warning. But WebPulse remembers where the network died, only on the phone. Day 2: it warns ~30 s before we reach the tunnel." |
-| 3:30–4:15 | `/results` | "We benchmarked this automatically with Playwright across four scenarios." Read the hero numbers. "The predictor was trained on generated traces and tested on scenarios it never saw: precision and recall are here." |
-| 4:15–4:50 | Code: `src/sdk/pulse.ts`, README SDK snippet | "It's a zero-dependency TypeScript SDK, under 9 KB gzipped. Any app adds it in five lines: `get`, `send`, `prepareImage`, `compute`." |
-| 4:50–5:00 | Landing page | "WebPulse: your app should know the network is about to drop, before your user does." |
+| 0:00 | Landing page: the hero chart draws itself | This is WebPulse. It lets a web app see a network drop coming, about fifteen seconds early, and get ready before the user feels it. |
+| 0:10 | Problem slide: a rider's payment failing in a tunnel | Today, apps only find out after a request fails. A delivery rider in a metro tunnel taps pay, the app hangs on a spinner, and a retry can even charge the customer twice. |
+| 0:22 | Compare page, Metro tunnel: cursor moves to Run and clicks | Here, the same rider does the same deliveries in three apps at once: a standard app, a good offline-first app, and WebPulse. The network is a metro tunnel. Let's run it. |
+| 0:42 | The run starts; all three apps delivering | At first, the network is healthy, and all three apps keep delivering. |
+| 0:52 | ~29 s into the run: the dashed "WebPulse warned" line appears; WebPulse's phone shows Drop likely | Now the signal starts to fade. WebPulse warns right here, about fifteen seconds before the tunnel. It sends pending work, saves the next screens, and shrinks uploads. |
+| 1:10 | Inside the tunnel: all phones show "No service"; the standard app is stuck uploading | Inside the tunnel, there is no network. The standard app is stuck uploading a photo. WebPulse keeps working from what it saved. |
+| 1:29 | Signal returns; saved work syncs | When the signal comes back, everything syncs once, in order. Nothing is lost, and nothing is charged twice. |
+| 1:46 | Scoreboard: WebPulse 8 orders, 0 errors, least waiting, warned ~16 s ahead | The final score: WebPulse finished the most orders, showed zero errors, and waited the least. |
+| 1:54 | Rider app: Network Lab playing Metro tunnel; forecast panel with risk, ETA, reason and action log | Every decision is explained. In the rider app, the forecast panel shows the drop risk, the time left, the reason, and what WebPulse did about it. |
+| 2:09 | Results page: four cards, then the route chart | Across five bad networks, measured automatically: five times less waiting, twenty-five percent more orders, zero errors, and a third less data. It also learns your route. From the second day, it warns twenty-eight seconds before the tunnel. |
+| 2:28 | Landing page, "Add it to your app": code and server requirements | WebPulse is a small TypeScript SDK, under nine kilobytes, with no dependencies. An app adds a few lines, and its server needs a ping route and idempotency keys. |
+| 2:41 | Closing slide with the live demo and GitHub links | WebPulse. Know the network will drop, before your users do. Try the live demo from the link on screen. |
 
-Tips: run each scenario once before recording so the browser has the app cached; keep the browser at 100% zoom; close other tabs.
+Tips for a re-recording: keep the Compare run in one take (it is 80 s), and start the narration for the warning a second before the dashed line appears.
