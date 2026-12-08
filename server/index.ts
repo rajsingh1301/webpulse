@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { SCENARIOS } from '../src/shared/scenarios.ts';
 import { link, liveState, setManual, startScenario, stopScenario } from './chaos.ts';
-import { earnings, resetSession, session, summaries, truth, type OrderStatus, type SessionData } from './data.ts';
+import { earnings, resetSession, session, summaries, truth, type OrderStatus, type SessionData, staleSessions } from './data.ts';
 import { orderMap } from './map.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -357,4 +357,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(`  Benchmarks:    http://localhost:${port}/results`);
   });
   server.listen(port);
+
+  // On a public server, drop sessions nobody has used for 2 hours (and keep at most 2,000),
+  // so memory does not grow forever. Each visitor and each Compare phone has its own session.
+  setInterval(() => {
+    const stale = staleSessions(2 * 60 * 60 * 1000, 2000);
+    stopScenario(stale);
+    stale.forEach(resetSession);
+  }, 10 * 60 * 1000).unref();
 }

@@ -92,8 +92,11 @@ function seedOrder(i: number): OrderDetail {
 }
 
 const sessions = new Map<string, SessionData>();
+/** when each session was last used, so idle ones can be dropped on a public server */
+const lastSeen = new Map<string, number>();
 
 export function session(id: string): SessionData {
+  lastSeen.set(id, Date.now());
   let s = sessions.get(id);
   if (!s) {
     s = {
@@ -115,6 +118,16 @@ export function session(id: string): SessionData {
 
 export function resetSession(id: string): void {
   sessions.delete(id);
+  lastSeen.delete(id);
+}
+
+/** Sessions idle for longer than `maxIdleMs`, plus the oldest ones beyond `maxCount`. */
+export function staleSessions(maxIdleMs: number, maxCount: number, now = Date.now()): string[] {
+  const byAge = [...lastSeen.entries()].sort((a, b) => a[1] - b[1]);
+  const stale = new Set(byAge.filter(([, t]) => now - t > maxIdleMs).map(([id]) => id));
+  const keep = byAge.filter(([id]) => !stale.has(id));
+  for (const [id] of keep.slice(0, Math.max(0, keep.length - maxCount))) stale.add(id);
+  return [...stale];
 }
 
 export function summaries(s: SessionData): OrderSummary[] {

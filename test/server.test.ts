@@ -81,3 +81,19 @@ test('manual network settings are validated', async () => {
   const ok = await fetch(`${base}/lab/manual`, { method: 'POST', body: JSON.stringify({ session: 't7', state: { rtt: 50, kbps: 100, loss: 0.05, down: false } }) });
   assert.equal(ok.status, 200);
 });
+
+test('idle sessions are found for cleanup, oldest first beyond the cap', async () => {
+  const { session, staleSessions, resetSession } = await import('../server/data.ts');
+  const ids = ['gc-a', 'gc-b', 'gc-c'];
+  for (const id of ids) session(id);
+  const now = Date.now();
+  // Nothing is idle yet; a cap of 2 among these three drops only the oldest.
+  assert.deepEqual(staleSessions(60_000, Infinity, now).filter((id) => ids.includes(id)), []);
+  const capped = staleSessions(60_000, 2, now).filter((id) => ids.includes(id));
+  assert.ok(!capped.includes('gc-c'), 'newest kept');
+  // Three hours later, all of them are idle.
+  const later = staleSessions(2 * 60 * 60 * 1000, 10_000, now + 3 * 60 * 60 * 1000);
+  for (const id of ids) assert.ok(later.includes(id));
+  ids.forEach(resetSession);
+  assert.ok(!staleSessions(0, 0, now + 1).some((id) => ids.includes(id)), 'reset removes them');
+});

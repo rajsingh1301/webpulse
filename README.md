@@ -69,11 +69,15 @@ Then open:
 
 For the **Dead-Zone Memory** demo, choose *Daily metro commute* on the Compare page and run it two or three times: day 1 gets almost no warning, day 2 onwards gets ~30 s.
 
+### Deploy
+
+The server keeps each visitor's emulated network in memory, so it needs one long-running Node.js process, not serverless functions. `render.yaml` sets this up on [Render](https://render.com): **New → Blueprint →** pick this repository. It builds with `npm ci && npm run build`, starts with `npm start` (Node 22, `PORT` from the host), and redeploys on every push to `main`. The free plan sleeps after 15 minutes without traffic, so the first visit after that takes about a minute; the paid "starter" plan stays awake. Idle sessions are dropped after 2 hours.
+
 ### Record a real network on your phone
 
 The built-in situations are emulated. To replay a real one:
 
-1. Start the server, put your phone on the same Wi-Fi, and open `http://<your-computer's-IP>:8080/record` on the phone.
+1. Open `/record` on your phone: on the deployed site, or on your computer's server over the same Wi-Fi (`http://<your-computer's-IP>:8080/record`). The deployed (HTTPS) site can also keep the screen awake.
 2. Press **Start recording**, then take a metro ride, a lift or a basement walk with the page open and the screen on. Once a second the page times a tiny request to a public connectivity-check URL; failed checks are kept as drops. Location is optional.
 3. Press **Stop**, then **Download recording**, and copy the file to your computer.
 4. Import it, optionally cutting out the interesting part:

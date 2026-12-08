@@ -1,0 +1,19 @@
+# Render Blueprint: one always-on Node.js web service.
+# WebPulse keeps each visitor's emulated network in memory, so it needs a single
+# long-running process (not serverless functions). Deploy: render.com → New → Blueprint → this repo.
+services:
+  - type: web
+    name: webpulse
+    runtime: node
+    plan: free            # sleeps after 15 min without traffic; "starter" stays awake
+    region: singapore     # closest Render region to India
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /pulse/ping
+    autoDeploy: true      # every push to main redeploys
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      # The benchmark's headless browser is not needed on the server.
+      - key: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+        value: "1"
