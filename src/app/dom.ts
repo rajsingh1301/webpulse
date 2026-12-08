@@ -1,4 +1,5 @@
 import { initNav } from './nav.ts';
+import { themeButton } from './theme.ts';
 
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, string | number | boolean | null | undefined | EventListener>;
@@ -54,6 +55,7 @@ export function topbar(current?: '/compare' | '/app' | '/results'): HTMLElement 
     { class: 'topbar' },
     h('a', { class: 'brand', href: '/' }, h('span', { class: 'logo', 'aria-hidden': 'true' }), 'WebPulse'),
     nav,
+    themeButton(),
     h('a', { class: 'btn primary small nav-cta', href: 'https://github.com/rajsingh1301/webpulse#use-the-sdk' }, 'Get started'),
   );
 }

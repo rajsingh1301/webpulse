@@ -80,6 +80,7 @@ src/app/          demo UI (vanilla TypeScript + DOM, no framework)
   nav.ts            top-bar "water drop" indicator (Motion springs), sticky header state
   chart.ts          shared monotone curve smoothing; once.ts = first-visit-per-session helper for intro animations
   dom.ts            tiny hyperscript helper + shared top bar
+  theme.ts          light/dark mode: follows the device, top-bar button overrides (saved in localStorage, applied in each page's <head> before first paint)
   photo.ts          simulated camera (~300 KB JPEG)
   styles.css        all styles (tokens on :root)
 src/sw/sw.ts      app-shell service worker (network-first, cache fallback)
@@ -144,6 +145,7 @@ All 80 s: **Metro tunnel** (15 s fade, 20 s outage), **Rural 4G** (one fading dr
 * **Before a run** the link is put into the scenario's starting state (`/lab/start` with a 1-hour delay) so the app learns the real baseline; otherwise the jump from localhost to emulated latency looks like a degradation.
 * **Commits:** commit on `main` as `Mayank Raj <rajsingh1301@users.noreply.github.com>` (author and committer), **no "Co-Authored-By: Claude" lines** (owner's request). **After every change, once `npm run check` passes, commit and push to GitHub** (owner's request, 8 Dec 2026).
 * **Deletion:** only inside this project folder. Never touch other projects in `~/developer`.
+* **Colours:** only through the CSS tokens on `:root` in `styles.css`; the dark values are defined twice there (device dark mode, and `[data-theme="dark"]`), so add a new token to both. Text on an ink background uses `--on-ink`. The code block and the phone hardware stay the same in both themes on purpose.
 * **UI copy:** plain words, sentence case, buttons say exactly what happens, errors say what went wrong and what to do.
 
 ## 9. Honest limitations (say these if asked)

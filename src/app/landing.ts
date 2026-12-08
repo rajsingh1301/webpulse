@@ -5,6 +5,9 @@
 import { getScenario, outages, stateAt } from '../shared/scenarios.ts';
 import { smoothPath } from './chart.ts';
 import { firstVisit, prefersReducedMotion } from './once.ts';
+import { themeButton } from './theme.ts';
+
+themeButton(document.querySelector<HTMLButtonElement>('.topbar .theme-btn'));
 
 // Intro motion plays once per session; coming back shows the page finished (no redraw flicker).
 const animate = firstVisit('landing') && !prefersReducedMotion();
